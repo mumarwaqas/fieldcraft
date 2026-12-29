@@ -1,0 +1,69 @@
+{
+  "name": "@mumarwaqas/fieldcraft",
+  "version": "1.1.5",
+  "description": "Zero-dependency, Laravel-inspired form and data validation library for JavaScript and TypeScript. Features FormRequest lifecycles (authorize, prepareForValidation, passedValidation), 118 built-in sync and async rules, pipe and array syntax, dot-notation and wildcard array validation with :index/:position messages, conditional/exclusion rules, custom adapters (unique, exists, current_password, enum), MessageBag error bags, and ValidatedInput safe payloads across Node.js (CJS/ESM), browsers, and CDN.",
+  "main": "./dist/fieldcraft.js",
+  "module": "./dist/fieldcraft.mjs",
+  "types": "./dist/fieldcraft.d.ts",
+  "browser": "./dist/fieldcraft.min.js",
+  "exports": {
+    ".": {
+      "types": "./dist/fieldcraft.d.ts",
+      "import": "./dist/fieldcraft.mjs",
+      "require": "./dist/fieldcraft.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node examples/node-example.js"
+  },
+  "keywords": [
+    "fieldcraft",
+    "validation",
+    "validator",
+    "form-validation",
+    "form-request",
+    "schema-validation",
+    "data-validation",
+    "input-validation",
+    "laravel",
+    "laravel-validation",
+    "message-bag",
+    "validated-input",
+    "dot-notation",
+    "wildcard-validation",
+    "async-validation",
+    "typescript",
+    "javascript",
+    "nodejs",
+    "browser",
+    "umd",
+    "esm",
+    "cdn",
+    "zero-dependency",
+    "no-dependencies"
+  ],
+  "author": {
+    "name": "Muhammad Umar Waqas",
+    "url": "https://umarwaqas.com"
+  },
+  "homepage": "https://github.com/mumarwaqas/fieldcraft#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mumarwaqas/fieldcraft.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mumarwaqas/fieldcraft/issues"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "directories": {
+    "example": "examples"
+  }
+}
