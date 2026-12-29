@@ -1,6 +1,6 @@
 {
   "name": "@mumarwaqas/fieldcraft",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "Zero-dependency, Laravel-inspired form and data validation library for JavaScript and TypeScript. Features FormRequest lifecycles (authorize, prepareForValidation, passedValidation), 118 built-in sync and async rules, pipe and array syntax, dot-notation and wildcard array validation with :index/:position messages, conditional/exclusion rules, custom adapters (unique, exists, current_password, enum), MessageBag error bags, and ValidatedInput safe payloads across Node.js (CJS/ESM), browsers, and CDN.",
   "main": "./dist/fieldcraft.js",
   "module": "./dist/fieldcraft.mjs",
