@@ -1,7 +1,7 @@
 {
   "name": "@richquill/fieldcraft",
   "version": "1.1.0",
-  "description": "Zero-dependency, Laravel-inspired form and data validation library for JavaScript and TypeScript. Features FormRequest lifecycles (authorize, prepareForValidation, passedValidation), 118 built-in sync and async rules, pipe and array syntax, dot-notation and wildcard array validation with :index/:position messages, conditional/exclusion rules, custom adapters (unique, exists, current_password, enum), MessageBag error bags, and ValidatedInput safe payloads across Node.js (CJS/ESM), browsers, and CDN.",
+  "description": "Zero-dependency, Laravel-inspired validation library for JavaScript and TypeScript with 118 built-in rules, FormRequest lifecycle, wildcard validation, async adapters and safe validated payloads.",
   "main": "./dist/fieldcraft.js",
   "module": "./dist/fieldcraft.mjs",
   "types": "./dist/fieldcraft.d.ts",
@@ -9,17 +9,20 @@
   "exports": {
     ".": {
       "types": "./dist/fieldcraft.d.ts",
+      "browser": "./dist/fieldcraft.min.js",
       "import": "./dist/fieldcraft.mjs",
-      "require": "./dist/fieldcraft.js"
+      "require": "./dist/fieldcraft.js",
+      "default": "./dist/fieldcraft.mjs"
     }
   },
   "files": [
     "dist",
+    "examples",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node examples/node-example.js"
+    "test": "node --test"
   },
   "keywords": [
     "fieldcraft",
@@ -32,20 +35,15 @@
     "input-validation",
     "laravel",
     "laravel-validation",
-    "message-bag",
-    "validated-input",
-    "dot-notation",
     "wildcard-validation",
     "async-validation",
     "typescript",
     "javascript",
     "nodejs",
     "browser",
-    "umd",
     "esm",
     "cdn",
-    "zero-dependency",
-    "no-dependencies"
+    "zero-dependency"
   ],
   "author": {
     "name": "Muhammad Umar Waqas",
@@ -62,8 +60,5 @@
   "license": "MIT",
   "engines": {
     "node": ">=18"
-  },
-  "directories": {
-    "example": "examples"
   }
 }
