@@ -163,7 +163,7 @@ npm install @richquill/fieldcraft
 or load the CDN build directly:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.0/dist/fieldcraft.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.1/dist/fieldcraft.min.js"></script>
 ```
 
 ## Quick Start
@@ -202,7 +202,7 @@ node examples/node-example.js
 ## Browser / CDN Usage
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.0/dist/fieldcraft.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.1/dist/fieldcraft.min.js"></script>
 <script>
   const validator = FieldCraft.make({
     data: { email: "you@example.com" },
@@ -760,7 +760,7 @@ app.post("/users", async (c, next) => {
   <button>Sign up</button>
 </form>
 
-<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.0/dist/fieldcraft.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.1/dist/fieldcraft.min.js"></script>
 <script>
 document.getElementById("signup").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -1694,7 +1694,7 @@ jobs:
 ```json
 {
   "name": "@richquill/fieldcraft",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "main": "./dist/fieldcraft.js",
   "module": "./dist/fieldcraft.mjs",
   "types": "./dist/fieldcraft.d.ts",
@@ -1870,7 +1870,7 @@ Guidelines:
 
 ## Changelog
 
-### 1.1.0 — 2026-12-29
+### 1.1.1 — 2026-12-29
 
 - Added `FormRequest<TInput, TValidated>` TypeScript generics
 - Added `any_of` composite rule

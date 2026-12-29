@@ -2,7 +2,7 @@
  * FieldCraft - A comprehensive Laravel-inspired validation library for JavaScript and TypeScript.
  * Author: RichQuill
  * License: MIT
- * Version: 1.1.0
+ * Version: 1.1.1
  *
  * Features:
  * - 118 built-in Laravel-style + real-world validation rules
@@ -16,7 +16,7 @@
  * - MessageBag error collection and ValidatedInput safe payload helpers
  *
  * @module FieldCraft
- * @version 1.1.0
+ * @version 1.1.1
  * @license MIT
  */
 
