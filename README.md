@@ -30,7 +30,7 @@ import FieldCraft, { FormRequest } from "fieldcraft";
 ## Browser / CDN Usage
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@mumarwaqas/fieldcraft@1.1.5/dist/fieldcraft.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.6/dist/fieldcraft.min.js"></script>
 <script>
   const validator = FieldCraft.make({
     data: { email: "you@example.com" },
@@ -256,4 +256,4 @@ console.log(v.validateSync().validated);
 
 ## License
 
-MIT © Muhammad Umar Waqas
+MIT © RichQuill
