@@ -1,17 +1,45 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FieldCraft CDN Demo</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
-    label { display: block; margin-top: 12px; font-weight: 600; }
-    input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
-    .error { color: #b91c1c; font-size: 0.875rem; min-height: 18px; }
-    button { margin-top: 16px; padding: 10px 16px; cursor: pointer; }
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 480px;
+      margin: 40px auto;
+      padding: 0 16px;
+    }
+
+    label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      box-sizing: border-box;
+    }
+
+    .error {
+      color: #b91c1c;
+      font-size: 0.875rem;
+      min-height: 18px;
+    }
+
+    button {
+      margin-top: 16px;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
   </style>
 </head>
+
 <body>
   <h2>FieldCraft Browser / CDN Demo</h2>
   <form id="demoForm" novalidate>
@@ -31,7 +59,7 @@
   </form>
 
   <!-- Local dist file (replace with your jsDelivr/unpkg CDN URL after publishing to npm) -->
-  <!-- e.g. <script src="https://cdn.jsdelivr.net/npm/fieldcraft@1.1.0/dist/fieldcraft.min.js"></script> -->
+  <!-- e.g. <script src="https://cdn.jsdelivr.net/npm/fieldcraft@1.1.6/dist/fieldcraft.min.js"></script> -->
   <script src="../dist/fieldcraft.min.js"></script>
   <script>
     document.getElementById("demoForm").addEventListener("submit", function (e) {
@@ -61,4 +89,5 @@
     });
   </script>
 </body>
+
 </html>
