@@ -2,7 +2,7 @@
  * FieldCraft - Zero-dependency declarative form and payload validation library for JavaScript and TypeScript.
  * Author: RichQuill
  * License: MIT
- * Version: 1.1.1
+ * Version: 1.2.0
  *
  * Features:
  * - 141 built-in pipe-delimited validation rules for strings, numbers, dates, arrays, files, and conditionals
@@ -16,7 +16,7 @@
  * - MessageBag error collection and ValidatedInput safe payload helpers
  *
  * @module FieldCraft
- * @version 1.1.1
+ * @version 1.2.0
  * @license MIT
  */
 

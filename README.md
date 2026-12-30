@@ -174,7 +174,7 @@ npm install @richquill/fieldcraft
 or load the CDN build directly:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.1/dist/fieldcraft.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.2.0/dist/fieldcraft.min.js"></script>
 ```
 
 ## Quick Start
@@ -219,7 +219,7 @@ node examples/all-rules-example.js
 ## Browser / CDN Usage
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.1/dist/fieldcraft.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.2.0/dist/fieldcraft.min.js"></script>
 <script>
   const validator = FieldCraft.make({
     data: { email: "you@example.com" },
@@ -794,7 +794,7 @@ app.post("/users", async (c, next) => {
   <button>Sign up</button>
 </form>
 
-<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.1.1/dist/fieldcraft.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@richquill/fieldcraft@1.2.0/dist/fieldcraft.min.js"></script>
 <script>
 document.getElementById("signup").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -1956,7 +1956,7 @@ jobs:
 ```json
 {
   "name": "@richquill/fieldcraft",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "main": "./dist/fieldcraft.js",
   "module": "./dist/fieldcraft.mjs",
   "types": "./dist/fieldcraft.d.ts",
@@ -2131,6 +2131,15 @@ Guidelines:
 - `test: cover async adapter retry`
 
 ## Changelog
+
+### 1.2.0 — 2026-12-30
+
+- Added canonical `src/fieldcraft.js` and zero-dependency `scripts/build.js` generating UMD (`dist/fieldcraft.js`), standalone native ESM (`dist/fieldcraft.mjs` with named `make` export), and minified UMD (`dist/fieldcraft.min.js`, 57.15 KB / 12.36 KB gzip)
+- Fixed runtime bugs: wildcard `distinct` on object arrays (`members.*.email`), `:value`/`:values` placeholder collision + missing `meta.values`, `FormRequest.passedValidation()` `merge()`/`replace()` sync, chainable `ValidatedInput` `.only()`/`.except()` + `.toObject()`/`.toJSON()`, `File`/`Blob` preservation in `deepClone`, prototype-pollution guards, async `any_of`, whitespace-only `required`, non-whitespace `strong_password`, negative `digits*`, sparse-array `list`, numeric-string `min`/`max`/`size`, and `globalThis` UMD fallback
+- Unified `{ value, field, data, arg, rule }` adapter context, automatic custom async adapters, `FormRequest.extend()`, and `valid` flag on `validateSync()` / `validateAsync()`
+- Upgraded `dist/fieldcraft.d.ts` with full TypeScript generics and utility types
+- Added zero-dependency `node --test` suite (`test/fieldcraft.test.js`) covering all 141 built-in rules, regressions, and multi-target bundles
+- Documented all 141 built-in rules, expanded 8-library comparison, fixed CI `registry-url` & `.gitignore`, standardized framework-agnostic terminology across docs/metadata, and added standalone JS/HTML examples, multi-step wizards, interactive Form Builder, and All-141-Rules playground
 
 ### 1.1.1 — 2026-12-29
 
