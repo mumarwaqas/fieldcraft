@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Example — FieldCraft</title>
+  <script src="../dist/fieldcraft.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px; background: #fff; color: #1f2328; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 560px; margin: 0 auto; border: 1px solid #d0d7de; border-radius: 4px; padding: 20px; }
+    nav { font: 12px ui-monospace, Menlo, Consolas, monospace; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    nav a { color: #0969da; text-decoration: none; }
+    nav a.active { color: #1f2328; font-weight: 700; text-decoration: underline; }
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    p { margin: 0 0 16px; color: #57606a; font-size: 13px; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    input { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #d0d7de; border-radius: 4px; }
+    input.invalid { border-color: #cf222e; background: #fff8f8; }
+    input.valid { border-color: #1a7f37; }
+    .err { display: block; color: #cf222e; font-size: 12px; min-height: 15px; margin-top: 2px; }
+    .row { display: grid; grid-template-columns: 1fr 0.6fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
+    button { padding: 7px 14px; font: inherit; font-weight: 500; border: 1px solid #1f2328; background: #1f2328; color: #fff; border-radius: 4px; cursor: pointer; }
+    button.sec { background: #f6f8fa; color: #1f2328; border-color: #d0d7de; padding: 5px 10px; font-size: 12px; }
+    pre { margin: 14px 0 0; padding: 10px; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 4px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a href="login-example.html">login-example</a>
+      <a href="signup-example.html">signup-example</a>
+      <a href="checkout-example.html">checkout-example</a>
+      <a href="order-example.html" class="active">order-example</a>
+      <a href="contact-example.html">contact-example</a>
+      <a href="multistep-onboarding-example.html">multistep-onboarding</a>
+      <a href="multistep-checkout-example.html">multistep-checkout</a>
+      <a href="all-rules-example.html">all-rules</a>
+      <a href="form-builder.html">form-builder</a>
+    </nav>
+    <h1>Order Example</h1>
+    <p>Wildcard array validation (<code>items.*.sku</code>, <code>items.*.qty</code>) with <code>distinct:ignore_case</code>.</p>
+
+    <form id="form" novalidate>
+      <div class="field">
+        <label for="order_ref">Order reference</label>
+        <input id="order_ref" name="order_ref" type="text" placeholder="ORD-2026-01">
+        <span class="err" data-err="order_ref"></span>
+      </div>
+      <div class="field">
+        <label>Items</label>
+        <div id="rows"></div>
+        <button type="button" class="sec" id="add">+ Add row</button>
+      </div>
+      <button type="submit">Validate order</button>
+    </form>
+
+    <pre id="out">{}</pre>
+  </div>
+
+  <script>
+    const rules = {
+      order_ref: "required|alpha_dash|min:5",
+      items: "required|array|min:1",
+      "items.*.sku": "required|alpha_dash|distinct:ignore_case",
+      "items.*.qty": "required|integer|positive",
+    };
+
+    const form = document.getElementById("form");
+    const rowsEl = document.getElementById("rows");
+    const out = document.getElementById("out");
+    const touched = new Set();
+    let submitted = false;
+    let items = [{ sku: "BOX-10", qty: "2" }, { sku: "", qty: "" }];
+
+    function validate() {
+      form.querySelectorAll(".err").forEach((el) => (el.textContent = ""));
+      form.querySelectorAll("input").forEach((el) => el.classList.remove("invalid", "valid"));
+
+      const res = FieldCraft.make({
+        data: { order_ref: form.order_ref.value, items: items.map((it) => ({ ...it })) },
+        rules,
+        messages: {
+          "items.*.sku.distinct": "Row #:position SKU is duplicated.",
+          "items.*.qty.positive": "Row #:position qty must be > 0.",
+        },
+      }).validateSync();
+
+      const fields = ["order_ref"];
+      items.forEach((_, i) => fields.push("items." + i + ".sku", "items." + i + ".qty"));
+
+      const shown = {};
+      fields.forEach((f) => {
+        if (!submitted && !touched.has(f)) return;
+        const input = form.querySelector('[data-field="' + f + '"], [name="' + f + '"]');
+        const errEl = form.querySelector('[data-err="' + f + '"]');
+        if (res.errors[f]) {
+          shown[f] = res.errors[f];
+          if (input) input.classList.add("invalid");
+          if (errEl) errEl.textContent = res.errors[f][0];
+        } else if (input) {
+          input.classList.add("valid");
+        }
+      });
+
+      out.textContent = JSON.stringify(res.valid ? res.safe.toObject() : (submitted ? res.errors : shown), null, 2);
+    }
+
+    function renderRows() {
+      rowsEl.innerHTML = "";
+      items.forEach((it, i) => {
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML =
+          '<div><input data-i="' + i + '" data-k="sku" data-field="items.' + i + '.sku" placeholder="SKU"><span class="err" data-err="items.' + i + '.sku"></span></div>' +
+          '<div><input data-i="' + i + '" data-k="qty" data-field="items.' + i + '.qty" type="number" placeholder="Qty"><span class="err" data-err="items.' + i + '.qty"></span></div>' +
+          (items.length > 1 ? '<button type="button" class="sec" data-rm="' + i + '">×</button>' : '<span></span>');
+        div.querySelector('[data-k="sku"]').value = it.sku;
+        div.querySelector('[data-k="qty"]').value = it.qty;
+        rowsEl.appendChild(div);
+      });
+      rowsEl.querySelectorAll("input").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          items[+inp.dataset.i][inp.dataset.k] = inp.value;
+          touched.add(inp.dataset.field);
+          if (inp.dataset.k === "sku") items.forEach((_, j) => touched.add("items." + j + ".sku"));
+          validate();
+        });
+      });
+      rowsEl.querySelectorAll("[data-rm]").forEach((btn) => {
+        btn.addEventListener("click", () => { items.splice(+btn.dataset.rm, 1); renderRows(); if (submitted || touched.size) validate(); });
+      });
+    }
+
+    form.order_ref.addEventListener("input", () => { touched.add("order_ref"); validate(); });
+    document.getElementById("add").addEventListener("click", () => { items.push({ sku: "", qty: "" }); renderRows(); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); submitted = true; validate(); });
+    renderRows();
+  </script>
+</body>
+</html>

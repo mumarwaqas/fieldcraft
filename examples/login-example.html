@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login Example — FieldCraft</title>
+  <script src="../dist/fieldcraft.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px; background: #fff; color: #1f2328; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 480px; margin: 0 auto; border: 1px solid #d0d7de; border-radius: 4px; padding: 20px; }
+    nav { font: 12px ui-monospace, Menlo, Consolas, monospace; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    nav a { color: #0969da; text-decoration: none; }
+    nav a.active { color: #1f2328; font-weight: 700; text-decoration: underline; }
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    p { margin: 0 0 16px; color: #57606a; font-size: 13px; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 7px 9px; font: inherit; border: 1px solid #d0d7de; border-radius: 4px; }
+    input.invalid { border-color: #cf222e; background: #fff8f8; }
+    input.valid { border-color: #1a7f37; }
+    .err { display: block; color: #cf222e; font-size: 12px; min-height: 15px; margin-top: 3px; }
+    button { padding: 7px 14px; font: inherit; font-weight: 500; border: 1px solid #1f2328; background: #1f2328; color: #fff; border-radius: 4px; cursor: pointer; }
+    pre { margin: 14px 0 0; padding: 10px; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 4px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a href="login-example.html" class="active">login-example</a>
+      <a href="signup-example.html">signup-example</a>
+      <a href="checkout-example.html">checkout-example</a>
+      <a href="order-example.html">order-example</a>
+      <a href="contact-example.html">contact-example</a>
+      <a href="multistep-onboarding-example.html">multistep-onboarding</a>
+      <a href="multistep-checkout-example.html">multistep-checkout</a>
+      <a href="all-rules-example.html">all-rules</a>
+      <a href="form-builder.html">form-builder</a>
+    </nav>
+    <h1>Login Example</h1>
+    <p>Uses <code>FormRequest</code> with live validation while typing.</p>
+
+    <form id="form" novalidate>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="text" placeholder="you@example.com">
+        <span class="err" data-err="email"></span>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" placeholder="Min 8 characters">
+        <span class="err" data-err="password"></span>
+      </div>
+      <div class="field">
+        <label class="inline"><input id="remember" name="remember" type="checkbox"> Remember me</label>
+      </div>
+      <button type="submit">Sign in</button>
+    </form>
+
+    <pre id="out">{}</pre>
+  </div>
+
+  <script>
+    const { FormRequest, ValidationException } = FieldCraft;
+
+    class LoginRequest extends FormRequest {
+      prepareForValidation() {
+        this.merge({ email: String(this.input("email", "")).trim().toLowerCase() });
+      }
+      rules() {
+        return {
+          email: "bail|required|email",
+          password: "required|string|min:8",
+          remember: "boolean",
+        };
+      }
+    }
+
+    const form = document.getElementById("form");
+    const out = document.getElementById("out");
+    const touched = new Set();
+    let submitted = false;
+
+    function validate() {
+      form.querySelectorAll(".err").forEach((el) => (el.textContent = ""));
+      form.querySelectorAll("input").forEach((el) => el.classList.remove("invalid", "valid"));
+
+      const data = {
+        email: form.email.value,
+        password: form.password.value,
+        remember: form.remember.checked,
+      };
+
+      try {
+        const req = new LoginRequest(data);
+        req.validate();
+        ["email", "password"].forEach((f) => form[f].classList.add("valid"));
+        out.textContent = JSON.stringify(req.safe().except(["password"]).toObject(), null, 2);
+      } catch (err) {
+        if (!(err instanceof ValidationException)) throw err;
+        const shown = {};
+        ["email", "password"].forEach((f) => {
+          if (!submitted && !touched.has(f)) return;
+          if (err.errors[f]) {
+            shown[f] = err.errors[f];
+            form[f].classList.add("invalid");
+            form.querySelector('[data-err="' + f + '"]').textContent = err.errors[f][0];
+          } else {
+            form[f].classList.add("valid");
+          }
+        });
+        out.textContent = JSON.stringify(submitted ? err.toJSON() : shown, null, 2);
+      }
+    }
+
+    form.addEventListener("input", (e) => { if (e.target.name) { touched.add(e.target.name); validate(); } });
+    form.addEventListener("change", (e) => { if (e.target.name) { touched.add(e.target.name); validate(); } });
+    form.addEventListener("submit", (e) => { e.preventDefault(); submitted = true; validate(); });
+  </script>
+</body>
+</html>

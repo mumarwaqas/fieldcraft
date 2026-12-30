@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Step Checkout Example — FieldCraft</title>
+  <script src="../dist/fieldcraft.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px; background: #fff; color: #1f2328; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 580px; margin: 0 auto; border: 1px solid #d0d7de; border-radius: 4px; padding: 20px; }
+    nav { font: 12px ui-monospace, Menlo, Consolas, monospace; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    nav a { color: #0969da; text-decoration: none; }
+    nav a.active { color: #1f2328; font-weight: 700; text-decoration: underline; }
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    p { margin: 0 0 14px; color: #57606a; font-size: 13px; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+    .step-ind {
+      padding: 7px 10px; border: 1px solid #d0d7de; border-radius: 4px; background: #f6f8fa;
+      color: #57606a; font-size: 12px; font-weight: 500; text-align: center;
+    }
+    .step-ind.current { border-color: #1f2328; background: #fff; color: #1f2328; font-weight: 700; }
+    .step-ind.done { border-color: #1a7f37; background: #dafbe1; color: #1a7f37; }
+    .step-pane { display: none; }
+    .step-pane.active { display: block; }
+    .field { margin-bottom: 12px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .item-row { display: grid; grid-template-columns: 1fr 0.6fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
+    @media (max-width: 480px) { .row-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .radios { display: flex; gap: 16px; padding: 2px 0; }
+    .radios label { display: inline-flex; align-items: center; gap: 5px; font-weight: 400; cursor: pointer; }
+    .hidden { display: none; }
+    input[type="text"], input[type="email"], input[type="number"] {
+      width: 100%; padding: 7px 9px; font: inherit; border: 1px solid #d0d7de; border-radius: 4px; background: #fff;
+    }
+    input.invalid { border-color: #cf222e; background: #fff8f8; }
+    input.valid { border-color: #1a7f37; }
+    .err { display: block; color: #cf222e; font-size: 12px; min-height: 15px; margin-top: 3px; }
+    .actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #d0d7de; }
+    button { padding: 7px 14px; font: inherit; font-weight: 500; border: 1px solid #1f2328; background: #1f2328; color: #fff; border-radius: 4px; cursor: pointer; }
+    button.sec { background: #f6f8fa; color: #1f2328; border-color: #d0d7de; padding: 6px 12px; font-size: 13px; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    pre { margin: 14px 0 0; padding: 10px; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 4px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a href="login-example.html">login-example</a>
+      <a href="signup-example.html">signup-example</a>
+      <a href="checkout-example.html">checkout-example</a>
+      <a href="order-example.html">order-example</a>
+      <a href="contact-example.html">contact-example</a>
+      <a href="multistep-onboarding-example.html">multistep-onboarding</a>
+      <a href="multistep-checkout-example.html" class="active">multistep-checkout</a>
+      <a href="all-rules-example.html">all-rules</a>
+      <a href="form-builder.html">form-builder</a>
+    </nav>
+    <h1>Multi-Step Checkout</h1>
+    <p>Shipping, wildcard line items (<code>distinct:ignore_case</code>), and conditional payment (<code>exclude_if</code>).</p>
+
+    <div class="steps" aria-label="Checkout steps">
+      <div class="step-ind current" data-ind="0">1. Shipping</div>
+      <div class="step-ind" data-ind="1">2. Items</div>
+      <div class="step-ind" data-ind="2">3. Payment</div>
+    </div>
+
+    <form id="form" novalidate>
+      <!-- Step 1: Shipping -->
+      <div class="step-pane active" data-step="0">
+        <div class="row-2">
+          <div class="field">
+            <label for="full_name">Full name</label>
+            <input id="full_name" name="full_name" type="text" placeholder="Bilal Tariq">
+            <span class="err" data-err="full_name"></span>
+          </div>
+          <div class="field">
+            <label for="phone">Phone</label>
+            <input id="phone" name="phone" type="text" placeholder="+1 555 123 4567">
+            <span class="err" data-err="phone"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" placeholder="bilal@example.com">
+          <span class="err" data-err="email"></span>
+        </div>
+        <div class="field">
+          <label for="address">Street address</label>
+          <input id="address" name="address" type="text" placeholder="123 Main Street">
+          <span class="err" data-err="address"></span>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="city">City</label>
+            <input id="city" name="city" type="text" placeholder="Lahore">
+            <span class="err" data-err="city"></span>
+          </div>
+          <div class="field">
+            <label for="postal_code">Postal code</label>
+            <input id="postal_code" name="postal_code" type="text" placeholder="54000">
+            <span class="err" data-err="postal_code"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Items -->
+      <div class="step-pane" data-step="1">
+        <div class="field">
+          <label>Order items</label>
+          <div id="rows"></div>
+          <button type="button" class="sec" id="add-row">+ Add item</button>
+          <span class="err" data-err="items"></span>
+        </div>
+      </div>
+
+      <!-- Step 3: Payment -->
+      <div class="step-pane" data-step="2">
+        <div class="field">
+          <label>Payment method</label>
+          <div class="radios">
+            <label><input type="radio" name="payment_method" value="card" checked> Card</label>
+            <label><input type="radio" name="payment_method" value="bank_transfer"> Bank transfer</label>
+          </div>
+        </div>
+        <div id="card-wrap" class="row-2">
+          <div class="field">
+            <label for="card_number">Card number</label>
+            <input id="card_number" name="card_number" type="text" placeholder="4532-0151-1283-0366">
+            <span class="err" data-err="card_number"></span>
+          </div>
+          <div class="field">
+            <label for="card_cvv">CVV</label>
+            <input id="card_cvv" name="card_cvv" type="text" placeholder="421">
+            <span class="err" data-err="card_cvv"></span>
+          </div>
+        </div>
+        <div id="iban-wrap" class="field hidden">
+          <label for="iban">IBAN</label>
+          <input id="iban" name="iban" type="text" placeholder="GB82 WEST 1234 5698 7654 32">
+          <span class="err" data-err="iban"></span>
+        </div>
+        <div class="field">
+          <label for="promo_code">Promo code (optional)</label>
+          <input id="promo_code" name="promo_code" type="text" placeholder="SAVE20">
+          <span class="err" data-err="promo_code"></span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="sec" id="prev-btn" disabled>Back</button>
+        <div>
+          <button type="button" id="next-btn">Next</button>
+          <button type="submit" id="submit-btn" style="display:none">Complete order</button>
+        </div>
+      </div>
+    </form>
+
+    <pre id="out">{}</pre>
+  </div>
+
+  <script>
+    const stepRules = [
+      {
+        full_name: "required|string|min:3",
+        email: "required|email",
+        phone: "required|phone",
+        address: "required|string|min:5",
+        city: "required|string|min:2",
+        postal_code: "required|alpha_dash|min:4|max:10",
+      },
+      {
+        items: "required|array|min:1",
+        "items.*.sku": "required|alpha_dash|distinct:ignore_case",
+        "items.*.qty": "required|integer|positive|max:99",
+      },
+      {
+        payment_method: "required|in:card,bank_transfer",
+        card_number: "exclude_if:payment_method,bank_transfer|required_if:payment_method,card|credit_card",
+        card_cvv: "exclude_if:payment_method,bank_transfer|required_if:payment_method,card|digits:3",
+        iban: "exclude_if:payment_method,card|required_if:payment_method,bank_transfer|iban",
+        promo_code: "nullable|alpha_num|min:4",
+      },
+    ];
+
+    const messages = {
+      "items.*.sku.distinct": "Row #:position SKU duplicates another item.",
+      "items.*.qty.positive": "Row #:position qty must be > 0.",
+    };
+
+    const allRules = Object.assign({}, ...stepRules);
+    const form = document.getElementById("form");
+    const rowsEl = document.getElementById("rows");
+    const out = document.getElementById("out");
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const submitBtn = document.getElementById("submit-btn");
+
+    let step = 0;
+    let items = [{ sku: "BOX-10", qty: "2" }];
+    const completed = new Set();
+    const touched = new Set();
+    const stepAttempted = [false, false, false];
+
+    function method() {
+      return form.querySelector('input[name="payment_method"]:checked').value;
+    }
+
+    function syncPayment() {
+      document.getElementById("card-wrap").classList.toggle("hidden", method() !== "card");
+      document.getElementById("iban-wrap").classList.toggle("hidden", method() !== "bank_transfer");
+    }
+
+    function getData() {
+      const promo = form.promo_code.value.trim();
+      return {
+        full_name: form.full_name.value,
+        email: form.email.value,
+        phone: form.phone.value,
+        address: form.address.value,
+        city: form.city.value,
+        postal_code: form.postal_code.value,
+        items: items.map((it) => ({ ...it })),
+        payment_method: method(),
+        card_number: form.card_number.value,
+        card_cvv: form.card_cvv.value,
+        iban: form.iban.value,
+        promo_code: promo === "" ? null : promo,
+      };
+    }
+
+    function renderRows() {
+      rowsEl.innerHTML = "";
+      items.forEach((it, i) => {
+        const div = document.createElement("div");
+        div.className = "item-row";
+        div.innerHTML =
+          `<div><input type="text" data-i="${i}" data-k="sku" data-field="items.${i}.sku" placeholder="SKU (e.g. BOX-10)"><span class="err" data-err="items.${i}.sku"></span></div>` +
+          `<div><input type="number" data-i="${i}" data-k="qty" data-field="items.${i}.qty" placeholder="Qty"><span class="err" data-err="items.${i}.qty"></span></div>` +
+          (items.length > 1 ? `<button type="button" class="sec" data-rm="${i}">×</button>` : `<span></span>`);
+        div.querySelector('[data-k="sku"]').value = it.sku;
+        div.querySelector('[data-k="qty"]').value = it.qty;
+        rowsEl.appendChild(div);
+      });
+
+      rowsEl.querySelectorAll("input").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          items[+inp.dataset.i][inp.dataset.k] = inp.value;
+          touched.add(inp.dataset.field);
+          if (inp.dataset.k === "sku") items.forEach((_, j) => touched.add("items." + j + ".sku"));
+          validateStep(1, false);
+        });
+      });
+
+      rowsEl.querySelectorAll("[data-rm]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          items.splice(+btn.dataset.rm, 1);
+          renderRows();
+          if (stepAttempted[1] || touched.size) validateStep(1, false);
+        });
+      });
+    }
+
+    function renderStepUI() {
+      form.querySelectorAll(".step-pane").forEach((p) => p.classList.toggle("active", +p.dataset.step === step));
+      document.querySelectorAll(".step-ind").forEach((el) => {
+        const i = +el.dataset.ind;
+        el.classList.toggle("current", i === step);
+        el.classList.toggle("done", completed.has(i) && i !== step);
+      });
+      prevBtn.disabled = step === 0;
+      nextBtn.style.display = step < 2 ? "inline-block" : "none";
+      submitBtn.style.display = step === 2 ? "inline-block" : "none";
+    }
+
+    function getStepFields(idx) {
+      if (idx === 1) {
+        const list = ["items"];
+        items.forEach((_, i) => list.push("items." + i + ".sku", "items." + i + ".qty"));
+        return list;
+      }
+      if (idx === 2) {
+        const m = method();
+        return ["card_number", "card_cvv", "iban", "promo_code"].filter((f) => {
+          if ((f === "card_number" || f === "card_cvv") && m !== "card") return false;
+          if (f === "iban" && m !== "bank_transfer") return false;
+          return true;
+        });
+      }
+      return Object.keys(stepRules[idx]);
+    }
+
+    function validateStep(idx, forceShow) {
+      const rules = stepRules[idx];
+      const res = FieldCraft.make({ data: getData(), rules, messages }).validateSync();
+      const pane = form.querySelector(`.step-pane[data-step="${idx}"]`);
+      pane.querySelectorAll(".err").forEach((el) => (el.textContent = ""));
+      pane.querySelectorAll("input").forEach((el) => el.classList.remove("invalid", "valid"));
+
+      const shown = {};
+      getStepFields(idx).forEach((f) => {
+        if (!forceShow && !stepAttempted[idx] && !touched.has(f)) return;
+        const input = pane.querySelector(`[data-field="${f}"], [name="${f}"]`);
+        const errEl = pane.querySelector(`[data-err="${f}"]`);
+        if (res.errors[f]) {
+          shown[f] = res.errors[f];
+          if (errEl) errEl.textContent = res.errors[f][0];
+          if (input && input.type !== "radio") input.classList.add("invalid");
+        } else if (input && input.type !== "radio") {
+          input.classList.add("valid");
+        }
+      });
+
+      if (res.valid) completed.add(idx);
+      else completed.delete(idx);
+
+      out.textContent = JSON.stringify(
+        forceShow || stepAttempted[idx] ? (res.valid ? { step: idx + 1, valid: true } : res.errors) : shown,
+        null,
+        2,
+      );
+      return res.valid;
+    }
+
+    document.getElementById("add-row").addEventListener("click", () => {
+      items.push({ sku: "", qty: "" });
+      renderRows();
+    });
+
+    form.querySelectorAll('input[name="payment_method"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        syncPayment();
+        if (stepAttempted[2] || touched.size) validateStep(2, false);
+      });
+    });
+
+    prevBtn.addEventListener("click", () => { if (step > 0) { step--; renderStepUI(); } });
+    nextBtn.addEventListener("click", () => {
+      stepAttempted[step] = true;
+      if (validateStep(step, true)) { step++; renderStepUI(); }
+    });
+
+    form.addEventListener("input", (e) => {
+      if (step === 1 || !e.target.name || e.target.name === "payment_method") return;
+      touched.add(e.target.name);
+      validateStep(step, false);
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      stepAttempted[0] = stepAttempted[1] = stepAttempted[2] = true;
+      const res = FieldCraft.make({ data: getData(), rules: allRules, messages }).validateSync();
+      if (res.valid) {
+        completed.add(2);
+        renderStepUI();
+        out.textContent = JSON.stringify(res.safe.toObject(), null, 2);
+      } else {
+        const firstBad = stepRules.findIndex((sr) =>
+          Object.keys(sr).some((k) => k.includes("*") ? Object.keys(res.errors).some((ek) => ek.startsWith("items.")) : res.errors[k]),
+        );
+        if (firstBad >= 0) step = firstBad;
+        renderStepUI();
+        validateStep(step, true);
+      }
+    });
+
+    renderRows();
+    syncPayment();
+    renderStepUI();
+  </script>
+</body>
+</html>

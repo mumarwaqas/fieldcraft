@@ -1,15 +1,15 @@
 /**
- * FieldCraft - A comprehensive Laravel-inspired validation library for JavaScript and TypeScript.
+ * FieldCraft - Zero-dependency declarative form and payload validation library for JavaScript and TypeScript.
  * Author: RichQuill
  * License: MIT
  * Version: 1.1.1
  *
  * Features:
- * - 118 built-in Laravel-style + real-world validation rules
+ * - 141 built-in pipe-delimited validation rules for strings, numbers, dates, arrays, files, and conditionals
  * - Nested dot-notation & wildcard array expansion (e.g. "users.*.email")
  * - :index and :position placeholders for wildcard array error messages
  * - FormRequest lifecycle: authorize(), prepareForValidation(), rules(), after(), passedValidation()
- * - AuthorizationException (403) & ValidationException (422 Laravel JSON format)
+ * - AuthorizationException (403) & ValidationException (422 structured JSON format)
  * - Customizable error messages, friendly attribute labels, and custom value mappings
  * - Flow-control rules: bail, sometimes, nullable, exclude_*
  * - Sync and async validation modes with adapter support (unique, exists, current_password, enum)
@@ -26,8 +26,8 @@
   } else {
     global.FieldCraft = factory();
   }
-})(typeof window !== "undefined" ? window : this, function () {
-  "use strict";
+})(typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : this, function () {
+"use strict";
 
   class AuthorizationException extends Error {
     constructor(message = "This action is unauthorized.") {
@@ -106,7 +106,7 @@
           setPath(out, key, getPath(this._data, key));
         }
       }
-      return out;
+      return new ValidatedInput(out);
     }
 
     except(keys) {
@@ -114,7 +114,7 @@
       for (const key of keys) {
         deletePath(out, key);
       }
-      return out;
+      return new ValidatedInput(out);
     }
 
     all() {
@@ -126,6 +126,14 @@
     }
 
     collect() {
+      return deepClone(this._data);
+    }
+
+    toObject() {
+      return deepClone(this._data);
+    }
+
+    toJSON() {
       return deepClone(this._data);
     }
   }
@@ -265,9 +273,11 @@
     }
 
     _result() {
+      const hasErrors = this.errors().any();
       return {
-        passes: !this.errors().any(),
-        fails: this.errors().any(),
+        valid: !hasErrors,
+        passes: !hasErrors,
+        fails: hasErrors,
         errors: this.errors().allByField(),
         validated: this.validated(),
         safe: this.safe(),
@@ -339,6 +349,7 @@
 
           let fieldFailed = false;
           let fieldExcluded = false;
+          const fieldRules = parsedRules.map((r) => r.name);
 
           for (const rule of parsedRules) {
             if (["bail", "sometimes", "nullable"].includes(rule.name)) {
@@ -346,8 +357,8 @@
             }
 
             const result = asyncMode
-              ? await this._runRule(rule, field, value, exists, true)
-              : this._runRule(rule, field, value, exists, false);
+              ? await this._runRule(rule, field, value, exists, true, pattern, fieldRules)
+              : this._runRule(rule, field, value, exists, false, pattern, fieldRules);
 
             if (result.exclude === true) {
               fieldExcluded = true;
@@ -401,15 +412,22 @@
       }
     }
 
-    _runRule(rule, field, value, exists, asyncMode) {
+    _runRule(rule, field, value, exists, asyncMode, pattern = field, fieldRules = []) {
       const handler = this.extensions[rule.name];
-      if (!handler) {
+      const customAdapter = !handler && typeof this.adapters[rule.name] === "function"
+        ? this.adapters[rule.name]
+        : null;
+
+      if (!handler && !customAdapter) {
         return { valid: true };
       }
 
       const payload = {
         rule,
+        arg: rule.rawArgString,
         field,
+        pattern,
+        fieldRules,
         value,
         exists,
         data: this.data,
@@ -422,7 +440,19 @@
         adapters: this.adapters,
       };
 
-      const result = handler(payload);
+      const result = handler
+        ? handler(payload)
+        : (async () => {
+            if (isSkippable(value)) return { valid: true };
+            const ok = await customAdapter({
+              value,
+              field,
+              data: this.data,
+              arg: rule.rawArgString,
+              rule,
+            });
+            return { valid: Boolean(ok) };
+          })();
 
       if (!asyncMode && isPromise(result)) {
         return {
@@ -618,12 +648,14 @@
         valid:
           isSkippable(value) ||
           !rule.args.some((suffix) => String(value).endsWith(suffix)),
+        meta: { values: rule.args.join(", ") },
       }));
 
       add("doesnt_start_with", ({ value, rule }) => ({
         valid:
           isSkippable(value) ||
           !rule.args.some((prefix) => String(value).startsWith(prefix)),
+        meta: { values: rule.args.join(", ") },
       }));
 
       add("domain", ({ value }) => ({
@@ -640,6 +672,7 @@
         valid:
           isSkippable(value) ||
           rule.args.some((suffix) => String(value).endsWith(suffix)),
+        meta: { values: rule.args.join(", ") },
       }));
 
       add("hex_color", ({ value }) => ({
@@ -743,6 +776,7 @@
         valid:
           isSkippable(value) ||
           rule.args.some((prefix) => String(value).startsWith(prefix)),
+        meta: { values: rule.args.join(", ") },
       }));
 
       add("string", ({ value }) => ({
@@ -758,7 +792,7 @@
           /[a-z]/.test(s) &&
           /[A-Z]/.test(s) &&
           /\d/.test(s) &&
-          /[^A-Za-z0-9]/.test(s);
+          /[^A-Za-z0-9\s]/.test(s);
         return { valid: ok, meta: { min: minLen } };
       });
 
@@ -893,8 +927,8 @@
         }
       });
 
-      add("between", ({ value, rule }) => ({
-        valid: checkBetween(value, rule.args[0], rule.args[1]),
+      add("between", ({ value, rule, fieldRules }) => ({
+        valid: checkBetween(value, rule.args[0], rule.args[1], hasNumericRule(fieldRules)),
         meta: { min: rule.args[0], max: rule.args[1] },
       }));
 
@@ -921,7 +955,7 @@
 
       add("digits", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        const digits = String(value).replace(/^-/, "");
+        const digits = String(value);
         return {
           valid: /^\d+$/.test(digits) && digits.length === Number(rule.args[0]),
           meta: { digits: rule.args[0] },
@@ -930,7 +964,7 @@
 
       add("digits_between", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        const digits = String(value).replace(/^-/, "");
+        const digits = String(value);
         const min = Number(rule.args[0]);
         const max = Number(rule.args[1]);
         return {
@@ -952,6 +986,7 @@
           resolveValueOrField(rule.args[0], get),
           ">",
         ),
+        meta: { value: rule.args[0] },
       }));
 
       add("gte", ({ value, rule, get }) => ({
@@ -960,6 +995,7 @@
           resolveValueOrField(rule.args[0], get),
           ">=",
         ),
+        meta: { value: rule.args[0] },
       }));
 
       add("integer", ({ value, rule }) => ({
@@ -974,6 +1010,7 @@
           resolveValueOrField(rule.args[0], get),
           "<",
         ),
+        meta: { value: rule.args[0] },
       }));
 
       add("lte", ({ value, rule, get }) => ({
@@ -982,30 +1019,31 @@
           resolveValueOrField(rule.args[0], get),
           "<=",
         ),
+        meta: { value: rule.args[0] },
       }));
 
-      add("max", ({ value, rule }) => ({
-        valid: checkMax(value, rule.args[0]),
+      add("max", ({ value, rule, fieldRules }) => ({
+        valid: checkMax(value, rule.args[0], hasNumericRule(fieldRules)),
         meta: { max: rule.args[0] },
       }));
 
       add("max_digits", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        const digits = String(value).replace(/^-/, "");
+        const digits = String(value);
         return {
           valid: /^\d+$/.test(digits) && digits.length <= Number(rule.args[0]),
           meta: { max: rule.args[0] },
         };
       });
 
-      add("min", ({ value, rule }) => ({
-        valid: checkMin(value, rule.args[0]),
+      add("min", ({ value, rule, fieldRules }) => ({
+        valid: checkMin(value, rule.args[0], hasNumericRule(fieldRules)),
         meta: { min: rule.args[0] },
       }));
 
       add("min_digits", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        const digits = String(value).replace(/^-/, "");
+        const digits = String(value);
         return {
           valid: /^\d+$/.test(digits) && digits.length >= Number(rule.args[0]),
           meta: { min: rule.args[0] },
@@ -1014,11 +1052,14 @@
 
       add("multiple_of", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        if (!isNumeric(value)) return { valid: false };
+        if (!isNumeric(value)) return { valid: false, meta: { value: rule.args[0] } };
         const base = Number(rule.args[0]);
-        if (base === 0) return { valid: false };
+        if (base === 0) return { valid: false, meta: { value: rule.args[0] } };
         const quotient = Number(value) / base;
-        return { valid: Math.abs(quotient - Math.round(quotient)) < 1e-10 };
+        return {
+          valid: Math.abs(quotient - Math.round(quotient)) < 1e-10,
+          meta: { value: rule.args[0] },
+        };
       });
 
       add("negative", ({ value }) => ({
@@ -1046,8 +1087,8 @@
         };
       });
 
-      add("size", ({ value, rule }) => ({
-        valid: checkSize(value, rule.args[0]),
+      add("size", ({ value, rule, fieldRules }) => ({
+        valid: checkSize(value, rule.args[0], hasNumericRule(fieldRules)),
         meta: { size: rule.args[0] },
       }));
 
@@ -1065,19 +1106,27 @@
 
       add("contains", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        if (!Array.isArray(value)) return { valid: false };
+        if (!Array.isArray(value)) return { valid: false, meta: { values: rule.args.join(", ") } };
         return {
           valid: rule.args.every((item) =>
             value.map(String).includes(String(item)),
           ),
+          meta: { values: rule.args.join(", ") },
         };
       });
 
-      add("distinct", ({ value, field, data, rule }) => {
-        const parentPath = parentOfWildcardPath(field);
-        if (!parentPath) return { valid: true };
-        const list = getPath(data, parentPath);
-        if (!Array.isArray(list)) return { valid: true };
+      add("distinct", ({ value, field, pattern, data, validator, rule }) => {
+        let list;
+        if (pattern && pattern.includes("*")) {
+          const targets = validator._expandFieldPattern(pattern);
+          list = targets.map((t) => getPath(data, t.path));
+        } else {
+          const parentPath = parentOfWildcardPath(field);
+          if (!parentPath) return { valid: true };
+          const parent = getPath(data, parentPath);
+          if (!Array.isArray(parent)) return { valid: true };
+          list = parent;
+        }
 
         const strict = rule.args.includes("strict");
         const ignoreCase = rule.args.includes("ignore_case");
@@ -1097,11 +1146,12 @@
 
       add("doesnt_contain", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        if (!Array.isArray(value)) return { valid: false };
+        if (!Array.isArray(value)) return { valid: false, meta: { values: rule.args.join(", ") } };
         return {
           valid: !rule.args.some((item) =>
             value.map(String).includes(String(item)),
           ),
+          meta: { values: rule.args.join(", ") },
         };
       });
 
@@ -1111,11 +1161,12 @@
         meta: { values: rule.args.join(", ") },
       }));
 
-      add("in_array", ({ value, rule, get }) => {
+      add("in_array", ({ value, rule, get, attribute }) => {
         const path = (rule.args[0] || "").replace(/\.\*$/, "");
         const list = get(path);
-        if (!Array.isArray(list)) return { valid: false };
-        return { valid: list.map(String).includes(String(value)) };
+        const meta = { other: attribute(path) };
+        if (!Array.isArray(list)) return { valid: false, meta };
+        return { valid: list.map(String).includes(String(value)), meta };
       });
 
       add("in_array_keys", ({ value, rule }) => {
@@ -1125,11 +1176,14 @@
         return { valid: rule.args.some((key) => keys.includes(key)) };
       });
 
-      add("list", ({ value }) => ({
-        valid:
-          isSkippable(value) ||
-          (Array.isArray(value) && value.every((_, i) => i in value)),
-      }));
+      add("list", ({ value }) => {
+        if (isSkippable(value)) return { valid: true };
+        if (!Array.isArray(value)) return { valid: false };
+        for (let i = 0; i < value.length; i++) {
+          if (!(i in value)) return { valid: false };
+        }
+        return { valid: true };
+      });
 
       add("max_keys", ({ value, rule }) => ({
         valid: isSkippable(value) || (isPlainObject(value) && Object.keys(value).length <= Number(rule.args[0])),
@@ -1148,11 +1202,13 @@
 
       add("required_array_keys", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        if (!isPlainObject(value)) return { valid: false };
+        const meta = { values: rule.args.join(", ") };
+        if (!isPlainObject(value)) return { valid: false, meta };
         return {
           valid: rule.args.every((key) =>
             Object.prototype.hasOwnProperty.call(value, key),
           ),
+          meta,
         };
       });
 
@@ -1212,9 +1268,10 @@
 
       add("extensions", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        if (!isFileObject(value)) return { valid: false };
+        const meta = { values: rule.args.join(", ") };
+        if (!isFileObject(value)) return { valid: false, meta };
         const ext = getFileExtension(value.name);
-        return { valid: rule.args.includes(ext) };
+        return { valid: rule.args.includes(ext), meta };
       });
 
       add("file", ({ value }) => ({
@@ -1234,21 +1291,24 @@
 
       add("mimes", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        if (!isFileObject(value)) return { valid: false };
+        const meta = { values: rule.args.join(", ") };
+        if (!isFileObject(value)) return { valid: false, meta };
         const ext = getFileExtension(value.name);
-        return { valid: rule.args.includes(ext) };
+        return { valid: rule.args.includes(ext), meta };
       });
 
       add("mimetypes", ({ value, rule }) => {
         if (isSkippable(value)) return { valid: true };
-        if (!isFileObject(value)) return { valid: false };
+        const meta = { values: rule.args.join(", ") };
+        if (!isFileObject(value)) return { valid: false, meta };
         const mime = value.type || "";
         return {
           valid: rule.args.some((allowed) => mimeMatches(mime, allowed)),
+          meta,
         };
       });
 
-      add("current_password", async ({ value, adapters }) => {
+      add("current_password", async ({ value, field, data, rule, adapters }) => {
         if (isSkippable(value)) return { valid: true };
         if (typeof adapters.current_password !== "function") {
           return {
@@ -1259,7 +1319,17 @@
             },
           };
         }
-        return { valid: Boolean(await adapters.current_password(value)) };
+        return {
+          valid: Boolean(
+            await adapters.current_password({
+              value,
+              field,
+              data,
+              arg: rule.rawArgString,
+              rule,
+            }),
+          ),
+        };
       });
 
       add("enum", async ({ value, rule, adapters }) => {
@@ -1270,7 +1340,7 @@
         return { valid: rule.args.includes(String(value)) };
       });
 
-      add("exists", async ({ value, rule, adapters }) => {
+      add("exists", async ({ value, field, data, rule, adapters }) => {
         if (isSkippable(value)) return { valid: true };
         if (typeof adapters.exists !== "function") {
           return {
@@ -1278,10 +1348,20 @@
             meta: { customMessage: 'Rule "exists" requires adapters.exists.' },
           };
         }
-        return { valid: Boolean(await adapters.exists({ value, rule })) };
+        return {
+          valid: Boolean(
+            await adapters.exists({
+              value,
+              field,
+              data,
+              arg: rule.rawArgString,
+              rule,
+            }),
+          ),
+        };
       });
 
-      add("unique", async ({ value, rule, adapters }) => {
+      add("unique", async ({ value, field, data, rule, adapters }) => {
         if (isSkippable(value)) return { valid: true };
         if (typeof adapters.unique !== "function") {
           return {
@@ -1289,15 +1369,56 @@
             meta: { customMessage: 'Rule "unique" requires adapters.unique.' },
           };
         }
-        return { valid: Boolean(await adapters.unique({ value, rule })) };
+        return {
+          valid: Boolean(
+            await adapters.unique({
+              value,
+              field,
+              data,
+              arg: rule.rawArgString,
+              rule,
+            }),
+          ),
+        };
       });
 
-      add("any_of", ({ value, rule, validator, field, exists, asyncMode }) => {
+      add("any_of", ({ value, rule, validator, field, pattern, exists, asyncMode }) => {
         const groups = splitAnyOfGroups(rule.rawArgString || "");
         if (groups.length === 0) return { valid: true };
 
+        if (asyncMode) {
+          return (async () => {
+            for (const group of groups) {
+              const tempRules = group.map(parseRule);
+              const groupNames = tempRules.map((r) => r.name);
+              let ok = true;
+
+              for (const tempRule of tempRules) {
+                const res = await validator._runRule(
+                  tempRule,
+                  field,
+                  value,
+                  exists,
+                  true,
+                  pattern,
+                  groupNames,
+                );
+                if (!res.valid) {
+                  ok = false;
+                  break;
+                }
+              }
+
+              if (ok) return { valid: true };
+            }
+
+            return { valid: false };
+          })();
+        }
+
         for (const group of groups) {
           const tempRules = group.map(parseRule);
+          const groupNames = tempRules.map((r) => r.name);
           let ok = true;
 
           for (const tempRule of tempRules) {
@@ -1306,7 +1427,9 @@
               field,
               value,
               exists,
-              asyncMode,
+              false,
+              pattern,
+              groupNames,
             );
             if (isPromise(res)) {
               return {
@@ -1597,6 +1720,10 @@
       return {};
     }
 
+    extend() {
+      return {};
+    }
+
     after() {
       return [];
     }
@@ -1613,11 +1740,23 @@
 
     merge(partial = {}) {
       this._data = deepMerge(this._data, partial);
+      if (this._validated !== null) {
+        this._validated = deepMerge(this._validated, partial);
+        if (this._validator) {
+          this._validator._validated = deepClone(this._validated);
+        }
+      }
       return this;
     }
 
     replace(newData = {}) {
       this._data = deepClone(newData);
+      if (this._validated !== null) {
+        this._validated = deepClone(newData);
+        if (this._validator) {
+          this._validator._validated = deepClone(this._validated);
+        }
+      }
       return this;
     }
 
@@ -1630,6 +1769,7 @@
         attributes: this.attributes(),
         values: this.values(),
         adapters: this.adapters(),
+        extend: this.extend(),
         stopOnFirstFailure: this.stopOnFirstFailure,
       });
 
@@ -1953,10 +2093,11 @@
 
   function replacePlaceholders(template, replacements) {
     let output = template;
-    for (const [key, value] of Object.entries(replacements)) {
+    const keys = Object.keys(replacements).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
       output = output.replace(
-        new RegExp(`:${escapeRegExp(key)}`, "g"),
-        String(value ?? ""),
+        new RegExp(`:${escapeRegExp(key)}(?![A-Za-z0-9_])`, "g"),
+        String(replacements[key] ?? ""),
       );
     }
     return output;
@@ -1966,18 +2107,36 @@
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
+  const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
   function deepClone(value) {
-    if (typeof structuredClone === "function") {
-      try {
-        return structuredClone(value);
-      } catch (_) { }
+    if (value === null || typeof value !== "object") {
+      return value;
     }
-    return JSON.parse(JSON.stringify(value));
+    if (isFileObject(value) || isBlobObject(value)) {
+      return value;
+    }
+    if (value instanceof Date) {
+      return new Date(value.getTime());
+    }
+    if (value instanceof RegExp) {
+      return new RegExp(value.source, value.flags);
+    }
+    if (Array.isArray(value)) {
+      return value.map((item) => deepClone(item));
+    }
+    const out = {};
+    for (const key of Object.keys(value)) {
+      if (UNSAFE_KEYS.has(key)) continue;
+      out[key] = deepClone(value[key]);
+    }
+    return out;
   }
 
   function deepMerge(target, source) {
     const out = deepClone(target || {});
     for (const key of Object.keys(source || {})) {
+      if (UNSAFE_KEYS.has(key)) continue;
       if (isPlainObject(out[key]) && isPlainObject(source[key])) {
         out[key] = deepMerge(out[key], source[key]);
       } else {
@@ -1993,6 +2152,10 @@
 
   function isFileObject(value) {
     return typeof File !== "undefined" && value instanceof File;
+  }
+
+  function isBlobObject(value) {
+    return typeof Blob !== "undefined" && value instanceof Blob;
   }
 
   function canReadImageFile() {
@@ -2042,6 +2205,7 @@
 
   function setPath(obj, path, value) {
     const segments = toPathSegments(path);
+    if (segments.some((s) => UNSAFE_KEYS.has(s))) return;
     let current = obj;
 
     for (let i = 0; i < segments.length; i++) {
@@ -2063,6 +2227,7 @@
 
   function deletePath(obj, path) {
     const segments = toPathSegments(path);
+    if (segments.some((s) => UNSAFE_KEYS.has(s))) return;
     let current = obj;
 
     for (let i = 0; i < segments.length - 1; i++) {
@@ -2087,6 +2252,7 @@
       value === undefined ||
       value === null ||
       value === "" ||
+      (typeof value === "string" && value.trim() === "") ||
       (Array.isArray(value) && value.length === 0) ||
       (isPlainObject(value) && Object.keys(value).length === 0)
     );
@@ -2122,42 +2288,60 @@
     return value;
   }
 
-  function checkMin(value, min) {
+  function hasNumericRule(fieldRules) {
+    if (!Array.isArray(fieldRules)) return false;
+    return (
+      fieldRules.includes("numeric") ||
+      fieldRules.includes("integer") ||
+      fieldRules.includes("decimal")
+    );
+  }
+
+  function checkMin(value, min, isNumericField = false) {
     if (isSkippable(value)) return true;
     const minNum = Number(min);
     if (isFileObject(value)) return value.size / 1024 >= minNum;
     if (Array.isArray(value)) return value.length >= minNum;
-    if (isNumeric(value)) return Number(value) >= minNum;
-    if (typeof value === "string") return value.length >= minNum;
+    if (typeof value === "number") return !Number.isNaN(value) && value >= minNum;
+    if (typeof value === "string") {
+      if (isNumericField && isNumeric(value)) return Number(value) >= minNum;
+      return value.length >= minNum;
+    }
     if (isPlainObject(value)) return Object.keys(value).length >= minNum;
     return false;
   }
 
-  function checkMax(value, max) {
+  function checkMax(value, max, isNumericField = false) {
     if (isSkippable(value)) return true;
     const maxNum = Number(max);
     if (isFileObject(value)) return value.size / 1024 <= maxNum;
     if (Array.isArray(value)) return value.length <= maxNum;
-    if (isNumeric(value)) return Number(value) <= maxNum;
-    if (typeof value === "string") return value.length <= maxNum;
+    if (typeof value === "number") return !Number.isNaN(value) && value <= maxNum;
+    if (typeof value === "string") {
+      if (isNumericField && isNumeric(value)) return Number(value) <= maxNum;
+      return value.length <= maxNum;
+    }
     if (isPlainObject(value)) return Object.keys(value).length <= maxNum;
     return false;
   }
 
-  function checkSize(value, size) {
+  function checkSize(value, size, isNumericField = false) {
     if (isSkippable(value)) return true;
     const sizeNum = Number(size);
     if (isFileObject(value)) return Math.round(value.size / 1024) === sizeNum;
     if (Array.isArray(value)) return value.length === sizeNum;
-    if (isNumeric(value)) return Number(value) === sizeNum;
-    if (typeof value === "string") return value.length === sizeNum;
+    if (typeof value === "number") return !Number.isNaN(value) && value === sizeNum;
+    if (typeof value === "string") {
+      if (isNumericField && isNumeric(value)) return Number(value) === sizeNum;
+      return value.length === sizeNum;
+    }
     if (isPlainObject(value)) return Object.keys(value).length === sizeNum;
     return false;
   }
 
-  function checkBetween(value, min, max) {
+  function checkBetween(value, min, max, isNumericField = false) {
     if (isSkippable(value)) return true;
-    return checkMin(value, min) && checkMax(value, max);
+    return checkMin(value, min, isNumericField) && checkMax(value, max, isNumericField);
   }
 
   function makeRegex(pattern) {
@@ -2344,6 +2528,5 @@
   FieldCraft.FormRequest = FormRequest;
   FieldCraft.AuthorizationException = AuthorizationException;
   FieldCraft.ValidationException = ValidationException;
-
   return FieldCraft;
 });

@@ -11,9 +11,9 @@ Works in **Node.js (CommonJS & ESM)**, **browsers / CDN (`dist/fieldcraft.min.js
 - 🌐 **Universal** — Node.js, browsers, CDN, bundlers (CJS / ESM / UMD), Workers
 - 🎯 **Wildcards** — `items.*.sku` with `:index` / `:position` in messages
 - 🧪 **Framework-agnostic** — works with Express, Fastify, Koa, Hono, Workers, or plain JS
-- 📦 **~8 KB min / ~3 KB gzip** — tree-shakeable ESM build
+- 📦 **57.15 KB min / 12.36 KB gzip** — 141 built-in rules, zero deps, standalone ESM build
 - 🧰 **Extensible** — custom rules, async adapters, `after` hooks, `extend` map
-- 🧪 **Test suite** — vitest-based unit tests included
+- 🧪 **Test suite** — built-in `node --test` unit test suite included
 
 ## Contents
 
@@ -138,20 +138,31 @@ Each method returns a **new** builder — no shared state, safe for concurrent u
 
 ## Package Structure
 
-- `dist/fieldcraft.js` — Full UMD build (Node.js CommonJS + Browser global)
-- `dist/fieldcraft.min.js` — Minified build for browsers and CDNs
-- `dist/fieldcraft.mjs` — ES Module wrapper for modern bundlers / Node ESM
+- `src/fieldcraft.js` — Canonical zero-dependency source
+- `scripts/build.js` — Zero-dependency builder (generates UMD, standalone ESM, and minified bundles)
+- `dist/fieldcraft.js` — Full UMD build (Node.js CommonJS + Browser/Worker `globalThis`)
+- `dist/fieldcraft.min.js` — Minified UMD build for browsers and CDNs
+- `dist/fieldcraft.mjs` — Standalone native ES Module build (Node ESM, browsers, Deno, Bun, Workers)
 - `dist/fieldcraft.d.ts` — TypeScript type definitions
-- `src/index.ts` — TypeScript source (typed API)
+- `test/fieldcraft.test.js` — Unit test suite (`node --test`)
 - `examples/node-example.js` — Node.js usage (basic + `FormRequest` + wildcards)
-- `examples/cdn-demo.html` — Ready-to-open browser/CDN demo
-- `examples/ts-example.ts` — TypeScript usage with typed rules
-- `examples/express-example.js` — Express route with 422 error handler
-- `examples/browser-form.html` — `<form>` + DOM error rendering demo
-- `examples/fastify-example.js` — Fastify preHandler example
-- `examples/worker-example.js` — Cloudflare Worker example
-- `bench/index.js` — Benchmark script
-- `package.json` — Ready for npm publishing
+- `examples/basic-example.js` — Simple sync validation + `safe()` chaining
+- `examples/async-example.js` — `validateAsync()` with `unique`, `exists`, `current_password`, and custom adapter
+- `examples/form-request-example.js` — `FormRequest` lifecycle (403, 422, `extend`, `passedValidation`)
+- `examples/wildcards-example.js` — Nested objects, `items.*`, `distinct:ignore_case`, `:position`
+- `examples/esm-example.mjs` — Native ESM import with `exclude_if`, `iban`, `credit_card`, `any_of`
+- `examples/all-rules-example.js` — Runnable Node.js demo exercising all 141 built-in rules
+- `examples/all-rules-example.html` — Interactive browser playground for all 141 built-in rules
+- `examples/cdn-demo.html` — Ready-to-open single-form browser/CDN demo
+- `examples/login-example.html` — Simple login form (`FormRequest`, live validation)
+- `examples/signup-example.html` — Simple signup form (`strong_password`, `confirmed`, `accepted`)
+- `examples/checkout-example.html` — Simple checkout form (`exclude_if`, `credit_card`, `iban`, `any_of`)
+- `examples/order-example.html` — Dynamic order items (`items.*`, `distinct:ignore_case`, `:position`)
+- `examples/contact-example.html` — Contact form with optional `File` upload (`validateAsync`)
+- `examples/multistep-onboarding-example.html` — 3-step onboarding wizard (per-step live validation + summary)
+- `examples/multistep-checkout-example.html` — 3-step checkout wizard (shipping, wildcard items, conditional payment)
+- `examples/form-builder.html` — Interactive form builder with live validation and Copy HTML / JS / Full Page export
+- `package.json` — Package manifest and scripts (`build`, `test`)
 - `LICENSE` — MIT License
 
 ## Install
@@ -169,7 +180,7 @@ or load the CDN build directly:
 ## Quick Start
 
 ```js
-import FieldCraft from "fieldcraft";
+import FieldCraft from "@richquill/fieldcraft";
 
 const v = FieldCraft.make({
   data: { email: "bad", password: "123" },
@@ -190,13 +201,19 @@ For the common synchronous path: `make()` → `passes()` / `fails()` → `errors
 ## Node.js Usage
 
 ```js
-const FieldCraft = require("fieldcraft");
+const FieldCraft = require("@richquill/fieldcraft");
 // or ESM:
-// import FieldCraft, { FormRequest } from "fieldcraft";
+// import FieldCraft, { FormRequest } from "@richquill/fieldcraft";
 ```
 
 ```bash
 node examples/node-example.js
+node examples/basic-example.js
+node examples/async-example.js
+node examples/form-request-example.js
+node examples/wildcards-example.js
+node examples/esm-example.mjs
+node examples/all-rules-example.js
 ```
 
 ## Browser / CDN Usage
@@ -212,11 +229,28 @@ node examples/node-example.js
 </script>
 ```
 
-The library attaches `window.FieldCraft`. The default export also carries `FieldCraft.make`, `FieldCraft.FormRequest`, `FieldCraft.ValidationException`, and `FieldCraft.AuthorizationException` so this works in UMD/CJS:
+The library attaches `window.FieldCraft` (via `globalThis` so it also works in Web Workers and edge runtimes). The default export also carries `FieldCraft.make`, `FieldCraft.FormRequest`, `FieldCraft.ValidationException`, and `FieldCraft.AuthorizationException` so this works in UMD/CJS:
 
 ```js
 const { FormRequest, ValidationException, AuthorizationException } = FieldCraft;
 ```
+
+### Local Browser Examples & Form Builder
+
+All files below load the local build (`../dist/fieldcraft.min.js`) with no CDN required and validate live while typing:
+
+| File | Description |
+|---|---|
+| [examples/form-builder.html](examples/form-builder.html) | Interactive form builder with rule toggle chips, live validation preview, and **Copy HTML / Copy JS / Copy Full Page** |
+| [examples/login-example.html](examples/login-example.html) | Login form using `FormRequest` and `prepareForValidation()` |
+| [examples/signup-example.html](examples/signup-example.html) | Signup form using `strong_password:8`, `confirmed`, `accepted`, and `safe().except()` |
+| [examples/checkout-example.html](examples/checkout-example.html) | Checkout form using `exclude_if`, `credit_card`, `iban`, and `any_of:email;phone` |
+| [examples/order-example.html](examples/order-example.html) | Order line items with add/remove rows, wildcards (`items.*`), and `distinct:ignore_case` |
+| [examples/contact-example.html](examples/contact-example.html) | Contact form using `validateAsync()` and optional `File` upload validation |
+| [examples/multistep-onboarding-example.html](examples/multistep-onboarding-example.html) | 3-step onboarding wizard (Account → Workspace → Confirm) with per-step live validation and summary |
+| [examples/multistep-checkout-example.html](examples/multistep-checkout-example.html) | 3-step checkout wizard (Shipping → Items → Payment) with wildcards (`distinct:ignore_case`) and `exclude_if` |
+| [examples/all-rules-example.html](examples/all-rules-example.html) | Interactive playground for all **141 built-in rules** with search, category filters, live editing, and Run All |
+| [examples/cdn-demo.html](examples/cdn-demo.html) | Standalone CDN registration form example |
 
 ## Tutorial: Build a User Signup Validator
 
@@ -225,7 +259,7 @@ This tutorial walks through validating a real-world signup payload — starting 
 ### Step 1: Set Up FieldCraft
 
 ```js
-import FieldCraft, { FormRequest, ValidationException } from "fieldcraft";
+import FieldCraft, { FormRequest, ValidationException } from "@richquill/fieldcraft";
 ```
 
 ### Step 2: Validate Your First Payload
@@ -332,7 +366,7 @@ import FieldCraft, {
   AuthorizationException,
   type RuleSet,
   type ValidationErrors,
-} from "fieldcraft";
+} from "@richquill/fieldcraft";
 ```
 
 ### Step 2: Type Your Payload and Rules
@@ -429,7 +463,7 @@ function handleSignup(body: unknown) {
 ### Step 5: Typed Async Adapters
 
 ```ts
-import type { AsyncAdapter } from "fieldcraft";
+import type { AsyncAdapter } from "@richquill/fieldcraft";
 
 const uniqueEmail: AsyncAdapter<string> = async ({ value }) => {
   const exists = await db.users.findOne({ email: value });
@@ -446,7 +480,7 @@ const validator = FieldCraft.make<{ email: string }>({
 (async () => {
   const result = await validator.validateAsync();
   if (!result.valid) {
-    console.error(result.errors.allByField());
+    console.error(result.errors);
   }
 })();
 ```
@@ -690,7 +724,7 @@ console.log(v.validateSync().validated);
 
 ```js
 import express from "express";
-import FieldCraft, { ValidationException, AuthorizationException } from "fieldcraft";
+import FieldCraft, { ValidationException, AuthorizationException } from "@richquill/fieldcraft";
 
 const app = express();
 app.use(express.json());
@@ -814,7 +848,7 @@ export default {
 
 ```js
 import { useForm } from "react-hook-form";
-import FieldCraft from "fieldcraft";
+import FieldCraft from "@richquill/fieldcraft";
 
 function useFieldCraft(rules) {
   const { handleSubmit, setError, ...rest } = useForm();
@@ -970,45 +1004,200 @@ extend: {
 
 ## Rules Reference
 
-### Core rules
+FieldCraft includes **141 built-in rules**, organized by category below.
+
+### Required rules (10)
 
 | Rule | Argument | Example | Description |
 |---|---|---|---|
-| `required` | — | `name: "required"` | Value must be present and non-empty. `null`, `undefined`, `""`, whitespace-only, and `[]` fail. `0` and `false` are **not** empty. |
-| `nullable` | — | `iban: "nullable\|iban"` | Allows `null` / `undefined` / empty. Other rules are skipped when the value is empty. |
-| `string` | — | `name: "string"` | Value must be a `string`. |
+| `required` | — | `name: "required"` | Value must exist and not be empty (`null`, `undefined`, `""`, whitespace-only strings, `[]`, `{}`). `0` and `false` are allowed. |
+| `required_if` | `field,v1,...` | `iban: "required_if:payment_method,bank_transfer"` | Required when `field` equals any of the listed values. |
+| `required_if_accepted` | `field` | `signature: "required_if_accepted:terms"` | Required when `field` is accepted (`yes`, `on`, `1`, `true`). |
+| `required_if_declined` | `field` | `reason: "required_if_declined:accepted"` | Required when `field` is declined (`no`, `off`, `0`, `false`). |
+| `required_unless` | `field,v1,...` | `tax_id: "required_unless:country,US"` | Required unless `field` equals any of the listed values. |
+| `required_with` | `f1,f2,...` | `city: "required_with:address,zip"` | Required if **any** listed field is present and non-empty. |
+| `required_with_all` | `f1,f2,...` | `country: "required_with_all:city,zip"` | Required if **all** listed fields are present and non-empty. |
+| `required_without` | `f1,f2,...` | `phone: "required_without:email"` | Required if **any** listed field is missing or empty. |
+| `required_without_all` | `f1,f2,...` | `email: "required_without_all:phone,username"` | Required if **all** listed fields are missing or empty. |
+| `required_without_any` | `f1,f2,...` | `backup: "required_without_any:email,phone"` | Required if **any** listed field is missing or empty. |
+
+### Presence, missing, filled & prohibited rules (21)
+
+| Rule | Argument | Example | Description |
+|---|---|---|---|
+| `filled` | — | `bio: "filled"` | When present, value must not be empty. |
+| `missing` | — | `internal_id: "missing"` | Field must not exist in input. |
+| `missing_if` | `field,v1,...` | `vat: "missing_if:type,personal"` | Field must be absent when `field` matches any listed value. |
+| `missing_unless` | `field,v1,...` | `company: "missing_unless:type,business"` | Field must be absent unless `field` matches any listed value. |
+| `missing_with` | `f1,f2,...` | `guest_email: "missing_with:user_id"` | Field must be absent if **any** listed field is non-empty. |
+| `missing_with_all` | `f1,f2,...` | `token: "missing_with_all:email,password"` | Field must be absent if **all** listed fields are non-empty. |
+| `missing_without` | `f1,f2,...` | `state: "missing_without:country"` | Field must be absent if **any** listed field is missing or empty. |
+| `missing_without_all` | `f1,f2,...` | `coupon: "missing_without_all:cart,items"` | Field must be absent if **all** listed fields are missing or empty. |
+| `present` | — | `notes: "present"` | Field key must exist in input (even if empty or `null`). |
+| `present_if` | `field,v1,...` | `reason: "present_if:status,rejected"` | Field key must exist when `field` matches any listed value. |
+| `present_unless` | `field,v1,...` | `code: "present_unless:free,true"` | Field key must exist unless `field` matches any listed value. |
+| `present_with` | `f1,f2,...` | `unit: "present_with:weight"` | Field key must exist if **any** listed field is non-empty. |
+| `present_with_all` | `f1,f2,...` | `currency: "present_with_all:price,tax"` | Field key must exist if **all** listed fields are non-empty. |
+| `present_without` | `f1,f2,...` | `alt_email: "present_without:email"` | Field key must exist if **any** listed field is missing or empty. |
+| `present_without_all` | `f1,f2,...` | `phone: "present_without_all:email,sms"` | Field key must exist if **all** listed fields are missing or empty. |
+| `prohibited` | — | `role: "prohibited"` | Field must be missing or empty. |
+| `prohibited_if` | `field,v1,...` | `discount: "prohibited_if:tier,free"` | Field must be missing or empty when `field` matches any listed value. |
+| `prohibited_if_accepted` | `field` | `opt_out_reason: "prohibited_if_accepted:marketing"` | Field must be missing or empty when `field` is accepted. |
+| `prohibited_if_declined` | `field` | `card_last4: "prohibited_if_declined:save_card"` | Field must be missing or empty when `field` is declined. |
+| `prohibited_unless` | `field,v1,...` | `company: "prohibited_unless:type,business"` | Field must be missing or empty unless `field` matches any listed value. |
+| `prohibits` | `f1,f2,...` | `is_guest: "prohibits:user_id,password"` | When non-empty, all listed fields must be missing or empty. |
+
+### Flow control, exclusion & composite rules (11)
+
+| Rule | Argument | Example | Description |
+|---|---|---|---|
+| `bail` | — | `email: "bail\|required\|email"` | Stops running remaining rules on the field after its first failure. |
+| `nullable` | — | `iban: "nullable\|iban"` | When the value is `null`, skips remaining rules and keeps `null` in validated output. |
+| `sometimes` | — | `nickname: "sometimes\|string"` | Runs rules only when the field key exists in input. |
+| `any_of` | `rule;rule;...` | `contact: "any_of:email;phone"` | Passes if **any** `;`-separated rule group passes (groups may include `\|`-chained rules and arguments, e.g. `any_of:email;digits:4`). Sub-rule args must not contain `;`. |
+| `exclude` | — | `temp: "exclude"` | Always skips remaining rules and omits the field from `validated()`. |
+| `exclude_if` | `field,v1,...` | `card_last4: "exclude_if:payment_method,bank_transfer"` | Excludes field from `validated()` and skips remaining rules when `field` matches any listed value. |
+| `exclude_unless` | `field,v1,...` | `iban: "exclude_unless:payment_method,bank_transfer"` | Excludes field unless `field` matches any listed value. |
+| `exclude_with` | `f1,f2,...` | `guest_name: "exclude_with:user_id"` | Excludes field if **any** listed field is non-empty. |
+| `exclude_with_all` | `f1,f2,...` | `fallback: "exclude_with_all:primary,secondary"` | Excludes field if **all** listed fields are non-empty. |
+| `exclude_without` | `f1,f2,...` | `promo_note: "exclude_without:promo_code"` | Excludes field if **any** listed field is missing or empty. |
+| `exclude_without_all` | `f1,f2,...` | `shipping_note: "exclude_without_all:city,zip"` | Excludes field unless **all** listed fields are non-empty. |
+
+### Boolean & acceptance rules (5)
+
+| Rule | Argument | Example | Description |
+|---|---|---|---|
+| `accepted` | — | `terms: "accepted"` | Must be `yes`, `on`, `1`, `"1"`, or `true` (case-insensitive for strings). |
+| `accepted_if` | `field,v1,...` | `nda: "accepted_if:role,contractor"` | Must be accepted when `field` matches any listed value. |
+| `boolean` | `strict?` | `active: "boolean"` / `"boolean:strict"` | Allows `true`, `false`, `1`, `0`, `"1"`, `"0"`; with `strict`, only native `true`/`false`. |
+| `declined` | — | `opt_out: "declined"` | Must be `no`, `off`, `0`, `"0"`, or `false` (case-insensitive for strings). |
+| `declined_if` | `field,v1,...` | `ads: "declined_if:plan,pro"` | Must be declined when `field` matches any listed value. |
+
+### String & format rules (38)
+
+| Rule | Argument | Example | Description |
+|---|---|---|---|
+| `string` | — | `name: "string"` | Value must be a JavaScript `string`. |
+| `alpha` | `ascii?` | `first_name: "alpha"` / `"alpha:ascii"` | Only letters (Unicode by default, or ASCII letters with `ascii`). |
+| `alpha_dash` | `ascii?` | `sku: "alpha_dash"` / `"alpha_dash:ascii"` | Only letters, numbers, `-`, and `_` (Unicode by default, or ASCII with `ascii`). |
+| `alpha_num` | `ascii?` | `coupon: "alpha_num"` / `"alpha_num:ascii"` | Only letters and numbers (Unicode by default, or ASCII with `ascii`). |
+| `ascii` | — | `code: "ascii"` | Only 7-bit ASCII characters (`\x00`–`\x7F`). |
+| `lowercase` | — | `handle: "lowercase"` | String must equal its lowercase form. |
+| `uppercase` | — | `country: "uppercase"` | String must equal its uppercase form. |
+| `no_whitespace` | — | `username: "no_whitespace"` | Must not contain any whitespace characters. |
+| `starts_with` | `v1,v2,...` | `phone: "starts_with:+1,+44"` | Must start with at least one of the listed prefixes. |
+| `doesnt_start_with` | `v1,v2,...` | `username: "doesnt_start_with:admin,root"` | Must not start with any listed prefix. |
+| `ends_with` | `v1,v2,...` | `email: "ends_with:@company.com"` | Must end with at least one of the listed suffixes. |
+| `doesnt_end_with` | `v1,v2,...` | `file: "doesnt_end_with:.exe,.bat"` | Must not end with any listed suffix. |
+| `regex` | `/pattern/flags` | `code: "regex:/^[A-Z]{3}-\\d{2}$/"` | Must match the given regular expression. |
+| `not_regex` | `/pattern/flags` | `name: "not_regex:/[0-9]/"` | Must **not** match the given regular expression. |
+| `confirmed` | `field?` | `password: "confirmed"` / `"confirmed:pass_confirm"` | Must equal `<field>_confirmation` (or the specified `field`). |
 | `email` | — | `email: "email"` | Must match a basic ASCII email regex (`user@domain.tld`). For IDN/Unicode addresses, add a custom `extend` rule. |
-| `numeric` | — | `amount: "numeric"` | Numeric string or number. `"12.5"` and `12.5` pass; `"abc"` fails. |
-| `integer` | — | `qty: "integer"` | Whole number (`Number.isInteger(Number(v))`). |
-| `positive` | — | `amount: "positive"` | Number strictly greater than `0`. |
-| `array` | — | `items: "array"` | Value is an array. |
-| `digits` | `n` | `pin: "digits:4"` | Exactly `n` digits, all numeric characters. |
-| `alpha_dash` | — | `sku: "alpha_dash"` | Letters, numbers, `-`, `_` only. |
-| `alpha_num` | — | `coupon: "alpha_num"` | Letters and numbers only. |
-| `iban` | — | `iban: "iban"` | Valid IBAN (2 letters + 2 digits + 11–30 alphanumerics). Spaces stripped before check. |
-| `in` | `list` | `currency: "in:USD,EUR,GBP,PKR"` | Value must be one of the comma-separated options. |
-| `min` | `n` | `password: "min:8"` | For strings: length ≥ `n`. For numbers: value ≥ `n`. For arrays: count ≥ `n`. **Numeric strings are treated as strings** — add a custom rule if you need value comparison on `"42"`. |
-| `max` | `n` | `bio: "max:255"` | For strings: length ≤ `n`. For numbers: value ≤ `n`. For arrays: count ≤ `n`. |
-| `strong_password` | `n` | `password: "strong_password:8"` | At least `n` chars **and** contains lower, upper, digit, and a non-alphanumeric, non-whitespace symbol. |
-| `same` | `field` | `password_confirmation: "same:password"` | Must equal another field's value. |
+| `url` | `protocol1,...?` | `site: "url:http,https"` | Valid URL parsed by `new URL()`. Optional args restrict allowed protocols. |
+| `active_url` | — | `site: "active_url"` | Valid URL whose hostname contains a dot (`.`). |
+| `safe_url` | — | `link: "safe_url"` | Valid URL using only `http:`, `https:`, or `mailto:` protocol. |
+| `data_url` | — | `img: "data_url"` | Valid `data:<mime>[;params][;base64],...` URL. |
+| `domain` | — | `host: "domain"` | Valid domain name (e.g. `example.com`, `sub.domain.co`). |
+| `ip` | — | `addr: "ip"` | Valid IPv4 or IPv6 address. |
+| `ipv4` | — | `addr: "ipv4"` | Valid IPv4 address (`0–255` octets). |
+| `ipv6` | — | `addr: "ipv6"` | Valid IPv6 address. |
+| `mac_address` | — | `mac: "mac_address"` | Valid colon-separated MAC address (`XX:XX:XX:XX:XX:XX`). |
+| `json` | — | `meta: "json"` | Must be valid JSON (`JSON.parse` succeeds). |
+| `jwt` | — | `token: "jwt"` | Must match 3 Base64URL dot-separated JWT segments. |
+| `base64` | — | `blob: "base64"` | Valid Base64-encoded string with length divisible by 4. |
+| `uuid` | `version?` | `id: "uuid"` / `"uuid:4"` | Valid UUID (v1–v8); optional arg enforces a specific version. |
+| `ulid` | — | `id: "ulid"` | Valid 26-character Crockford Base32 ULID. |
+| `slug` | — | `slug: "slug"` | Lowercase alphanumeric words separated by single hyphens (`my-post-1`). |
+| `semver` | — | `version: "semver"` | Valid semantic version (supports optional prerelease and build metadata). |
+| `phone` | — | `phone: "phone"` | 7–15 digits with optional leading `+` (ignores spaces, `-`, `(`, `)`, `.`). |
+| `iban` | — | `iban: "iban"` | Valid IBAN format and mod-97 checksum (spaces stripped). |
+| `credit_card` | — | `card: "credit_card"` | 13–19 digits passing the Luhn checksum (spaces and hyphens stripped). |
+| `color` | — | `theme: "color"` | Valid hex (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`), `rgb()`, `rgba()`, `hsl()`, or `hsla()`. |
+| `hex_color` | — | `accent: "hex_color"` | Valid `#RGB` or `#RRGGBB` hexadecimal color. |
+| `strong_password` | `min?` | `password: "strong_password:8"` | At least `min` chars (default `8`) with lowercase, uppercase, digit, and non-alphanumeric, non-whitespace symbol. |
 
-### Conditional & relational rules
+### Numbers, size & comparison rules (22)
 
 | Rule | Argument | Example | Description |
 |---|---|---|---|
-| `required_if` | `field,value` | `iban: "required_if:payment_method,bank_transfer"` | Field is required **only when** sibling `field` equals `value`. |
-| `exclude_if` | `field,value` | `card_last4: "exclude_if:payment_method,bank_transfer"` | Field is stripped from `validated()` **when** sibling matches, and remaining rules for that field are skipped. |
-| `any_of` | `rule;rule;…` | `contact: "any_of:email;phone"` | Passes if **any** of the `;`-separated sub-rules passes. Sub-rules can carry arguments (`any_of:email;digits:4`), but their arguments must not contain `;`. |
+| `numeric` | `strict?` | `amount: "numeric"` / `"numeric:strict"` | Number or numeric string; with `strict`, only native JS `number`. |
+| `integer` | `strict?` | `qty: "integer"` / `"integer:strict"` | Integer or integer string; with `strict`, only native JS integer. |
+| `decimal` | `min,max?` | `price: "decimal:2"` / `"decimal:1,3"` | Numeric value with exact or bounded decimal places. |
+| `positive` | — | `amount: "positive"` | Numeric value strictly greater than `0`. |
+| `negative` | — | `delta: "negative"` | Numeric value strictly less than `0`. |
+| `even` | — | `count: "even"` | Integer divisible by `2`. |
+| `odd` | — | `step: "odd"` | Integer not divisible by `2`. |
+| `multiple_of` | `n` | `qty: "multiple_of:5"` | Numeric value evenly divisible by non-zero `n`. |
+| `min` | `n` | `password: "min:8"` | Minimum file size (KB), array length, numeric value (for numbers, or strings paired with `numeric`/`integer`/`decimal`), string length, or object key count. |
+| `max` | `n` | `bio: "max:255"` | Maximum file size (KB), array length, numeric value (for numbers, or strings paired with `numeric`/`integer`/`decimal`), string length, or object key count. |
+| `between` | `min,max` | `age: "between:18,65"` | Value/length/size/key count must be between `min` and `max` inclusive. |
+| `size` | `n` | `code: "size:6"` | Exact file size (KB, rounded), array length, numeric value (for numbers, or strings paired with `numeric`/`integer`/`decimal`), string length, or object key count. |
+| `digits` | `n` | `pin: "digits:4"` | Exact count of `n` ASCII digits (negative signs fail). |
+| `digits_between` | `min,max` | `zip: "digits_between:5,9"` | Digit count between `min` and `max` inclusive (negative signs fail). |
+| `min_digits` | `n` | `phone_num: "min_digits:7"` | At least `n` ASCII digits (negative signs fail). |
+| `max_digits` | `n` | `ext: "max_digits:4"` | At most `n` ASCII digits (negative signs fail). |
+| `gt` | `field\|value` | `max_price: "gt:min_price"` | Greater than another field's value (or literal value) of the same type. |
+| `gte` | `field\|value` | `end_num: "gte:start_num"` | Greater than or equal to another field's value (or literal value). |
+| `lt` | `field\|value` | `discount: "lt:price"` | Less than another field's value (or literal value). |
+| `lte` | `field\|value` | `min_price: "lte:max_price"` | Less than or equal to another field's value (or literal value). |
+| `same` | `field` | `password_confirmation: "same:password"` | Strictly equal (`===`) to another field's value. |
+| `different` | `field` | `new_email: "different:old_email"` | Strictly not equal (`!==`) to another field's value. |
 
-### Async adapter rules
+### Date, time & age rules (10)
 
-Skipped during `validateSync()`, executed during `validateAsync()`. You must supply the matching function in `adapters`.
+| Rule | Argument | Example | Description |
+|---|---|---|---|
+| `date` | — | `dob: "date"` | Valid date parsable by `new Date(value)`. |
+| `date_format` | `format` | `start: "date_format:Y-m-d"` | Matches format tokens: `Y` (4-digit year), `m` (`01`–`12`), `d` (`01`–`31`), `H` (`00`–`23`), `i` (`00`–`59`), `s` (`00`–`59`). |
+| `date_equals` | `date\|field` | `event: "date_equals:2026-01-01"` | Timestamp equals the given date literal or field value. |
+| `after` | `date\|field` | `end_at: "after:start_at"` | Timestamp is strictly after the given date literal or field value. |
+| `after_or_equal` | `date\|field` | `start_at: "after_or_equal:2026-01-01"` | Timestamp is after or equal to the given date literal or field value. |
+| `before` | `date\|field` | `start_at: "before:end_at"` | Timestamp is strictly before the given date literal or field value. |
+| `before_or_equal` | `date\|field` | `dob: "before_or_equal:2010-12-31"` | Timestamp is before or equal to the given date literal or field value. |
+| `age_min` | `years` | `dob: "age_min:18"` | Computed age from date of birth must be at least `years`. |
+| `age_max` | `years` | `dob: "age_max:65"` | Computed age from date of birth must not exceed `years`. |
+| `timezone` | — | `tz: "timezone"` | Valid IANA timezone accepted by `Intl.DateTimeFormat`. |
+
+### Arrays, objects & list rules (13)
+
+| Rule | Argument | Example | Description |
+|---|---|---|---|
+| `array` | `key1,key2,...?` | `items: "array"` / `"array:id,name"` | Value must be an array or plain object; optional args restrict allowed keys on plain objects. |
+| `list` | — | `tags: "list"` | Value must be a dense (non-sparse) array. |
+| `in` | `v1,v2,...` | `currency: "in:USD,EUR,GBP,PKR"` | Value (as string) must match one of the listed options. |
+| `not_in` | `v1,v2,...` | `role: "not_in:superadmin,root"` | Value (as string) must not match any listed option. |
+| `in_array` | `other_field.*` | `role: "in_array:allowed_roles.*"` | Value (as string) must exist in the referenced array field. |
+| `in_array_keys` | `k1,k2,...` | `config: "in_array_keys:host,port"` | Plain object must contain at least one of the listed keys. |
+| `required_array_keys` | `k1,k2,...` | `user: "required_array_keys:id,email"` | Plain object must contain all listed own keys. |
+| `contains` | `v1,v2,...` | `roles: "contains:read,write"` | Array must contain **all** listed values (compared as strings). |
+| `doesnt_contain` | `v1,v2,...` | `roles: "doesnt_contain:banned"` | Array must contain **none** of the listed values (compared as strings). |
+| `distinct` | `strict?,ignore_case?` | `tags.*: "distinct:ignore_case"` | Sibling array values must be unique; supports `strict` and `ignore_case`. |
+| `unique_items` | `ignore_case?` | `tags: "unique_items:ignore_case"` | All elements in the array must be unique; supports `ignore_case`. |
+| `min_keys` | `n` | `meta: "min_keys:1"` | Plain object must have at least `n` own keys. |
+| `max_keys` | `n` | `meta: "max_keys:10"` | Plain object must have at most `n` own keys. |
+
+### File & image rules (7)
+
+| Rule | Argument | Example | Description |
+|---|---|---|---|
+| `file` | — | `doc: "file"` | Value must be a `File` instance. |
+| `image` | `allow_svg?` | `avatar: "image"` / `"image:allow_svg"` | **Async.** `File` MIME must be `jpeg`, `png`, `bmp`, `gif`, `webp`, `avif`, `heic`, or `heif` (adds `svg+xml` with `allow_svg`). |
+| `dimensions` | `min_width=...`, `max_width=...`, `min_height=...`, `max_height=...`, `width=...`, `height=...`, `ratio=...` | `banner: "dimensions:min_width=800,ratio=16/9"` | **Async (browser).** Checks image pixel dimensions and aspect ratio using `File` + `Image`. |
+| `mimes` | `ext1,ext2,...` | `doc: "mimes:pdf,docx"` | `File` name extension (lowercased) must match one of the listed extensions. |
+| `mimetypes` | `type1,type2,...` | `upload: "mimetypes:image/*,application/pdf"` | `File.type` must match one of the listed MIME types (supports `type/*` wildcards). |
+| `extensions` | `ext1,ext2,...` | `archive: "extensions:zip,tar"` | `File` name extension (lowercased) must match one of the listed extensions. |
+| `encoding` | `charset` | `text: "encoding:utf-8"` | Allows `File` objects and `utf-8`/`utf8` (or omitted); fails other encoding values. |
+
+### Async & adapter rules (4)
+
+Run with `validateAsync()` (calling async rules in `validateSync()` fails with an error message asking for `validateAsync()`). Custom adapter names placed in `adapters` (e.g. `adapters: { not_pwned }`) are also invoked automatically with `{ value, field, data, arg, rule }`.
 
 | Rule | Argument | Adapter signature | Description |
 |---|---|---|---|
-| `unique` | `table,column` | `async ({ value, field, data, arg }) => boolean` | Value must be unique (returns `true` when unused). `arg` is `"table,column"`. |
-| `exists` | `table,column` | `async ({ value, field, data, arg }) => boolean` | Value must exist in the target source. |
-| `current_password` | — | `async ({ value }) => boolean` | Value must match the authenticated user's current password. |
+| `unique` | `table,column` | `async ({ value, field, data, arg, rule }) => boolean` | **Requires `adapters.unique`.** Returns `true` when the value is unused. |
+| `exists` | `table,column` | `async ({ value, field, data, arg, rule }) => boolean` | **Requires `adapters.exists`.** Returns `true` when the value exists in the target source. |
+| `current_password` | — | `async ({ value, field, data, arg, rule }) => boolean` | **Requires `adapters.current_password`.** Returns `true` when `value` matches the user's current password. |
+| `enum` | `v1,v2,...` | `async (value, args) => boolean` (optional) | Uses `adapters.enum` if provided; otherwise checks that `String(value)` is in the inline argument list. |
 
 ### Custom rules (`extend`)
 
@@ -1113,37 +1302,171 @@ Object.assign(bag, v.errors().allByField());
 
 ## Comparison
 
-| Feature | FieldCraft | validator.js | Zod | Yup |
-| --- | :---: | :---: | :---: | :---: |
-| **Language / Runtime** | JS / TS (Node, browser, edge) | JS (Node, browser) | TS-first (Node, browser, edge) | JS / TS (Node, browser) |
-| **Zero runtime dependencies** | ✅ | ✅ | ✅ | ❌ (transitive deps) |
-| **Pipe-delimited rule strings** | ✅ | ❌ | ❌ | ❌ |
-| **`FormRequest` lifecycle class** | ✅ | ❌ | ❌ | ❌ |
-| **Rule-based sync validation** | ✅ | ✅ (per-value helpers) | ✅ | ✅ |
-| **Async / DB-backed validation** | ✅ via `adapters` + `validateAsync()` | ❌ | ✅ `.refine(async)` | ✅ `.test(async)` |
-| **Wildcard / array-item rules** | ✅ (`items.*.sku`) | ❌ | ✅ (`z.array(schema)`) | ✅ (`array().of(schema)`) |
-| **Cross-field / conditional rules** | ✅ (`required_if`, `same`, `any_of`, `exclude_if`) | ❌ | ✅ (`.superRefine`, `.refine`) | ✅ (`when`, `.test`) |
-| **HTTP-oriented 422 exception** | ✅ `ValidationException` + `toJSON()` | ❌ | ❌ (`ZodError`; no `status`) | ❌ (`ValidationError`) |
-| **403 authorization exception** | ✅ `AuthorizationException` | ❌ | ❌ | ❌ |
-| **Validated subset builder** | ✅ `safe().only/except/merge` | ❌ | ✅ `parse()` typed output | ✅ `stripUnknown` / `.cast()` |
-| **TypeScript inference from schema** | Partial (typed `FormRequest<TInput, TValidated>`, rules as strings) | Basic `.d.ts` | ✅✅ best-in-class | ✅ good (`InferType`) |
-| **Runtime type coercion** | ❌ | ❌ | ✅ (`z.coerce`) | ✅ (`transform`) |
-| **Bundle size (min+gzip, approx.)** | ~3 KB | ~5 KB (tree-shaken) | ~12–13 KB (v3) / ~4–6 KB (v4 tree-shaken) | ~20–30 KB |
-| **Browser / `<script>` CDN** | ✅ | ✅ | ✅ (UMD) | ✅ |
-| **Edge / Workers runtime** | ✅ | ✅ | ✅ | ✅ (with caveats) |
-| **Framework lock-in** | None | None | None | None |
-| **Custom rule extension** | ✅ `extend` map | ✅ compose helpers | ✅ `.refine()` / `.superRefine()` | ✅ `.test()` |
-| **Post-validation shaping hook** | ✅ `passedValidation()` | ❌ | `.transform()` | `.transform()` |
-| **Ecosystem maturity** | New / niche | ✅✅ mature | ✅✅ large | ✅✅ large |
-| **Learning curve** | Low | Low | Medium (schema API) | Medium |
-| **Best fit** | Pipe-rule & request-class APIs | One-off checks | TS-first apps | Form-heavy JS apps |
+Honest feature-by-feature comparison of **FieldCraft** against seven widely used JavaScript/TypeScript validation libraries: **Zod**, **Valibot**, **Yup**, **Joi**, **VineJS**, **Ajv**, and **validator.js**. This includes areas where competitors are stronger (static type inference, coercion, Standard Schema, JIT compilation, JSON Schema, recursive schemas, and ecosystem resolvers).
+
+> **Legend:** `✅` built-in / first-class · `🟡` partial, requires extra code, or plugin-based · `❌` not built-in
+
+### 1. Core Architecture, Footprint & Standards
+
+| Feature | FieldCraft | Zod | Valibot | Yup | Joi | VineJS | Ajv | validator.js |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Zero runtime dependencies | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Bundle size (min + gzip, approx.) | **12.36 KB** (all 141 rules) | ~12–14 KB (v3) / ~4–6 KB (v4) | ~1–3 KB (tree-shaken) | ~20–30 KB | ~40+ KB (Node) | ~15–20 KB (Node) | ~35–45 KB | ~5–18 KB |
+| Direct `<script>` CDN (UMD) | ✅ | 🟡 | 🟡 | 🟡 | ❌ | ❌ | 🟡 | ✅ |
+| Browser + Node + Edge Workers (`globalThis` safe) | ✅ | ✅ | ✅ | ✅ | ❌ (Node-focused) | ❌ (Node-focused) | 🟡 (CSP/`eval` caveat) | ✅ |
+| Validation style | Pipe strings / arrays | Chained builders | Modular functions | Chained builders | Chained builders | Chained builders | JSON Schema | String predicates |
+| Built-in named rules / checks | **141** | ~45 | ~60+ | ~35 | ~60+ | ~65+ | JSON Schema + `ajv-formats` | ~70+ (strings only) |
+| Standard Schema (`@standard-schema/spec`) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| JIT / AOT schema compilation | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅✅ | ❌ |
+| JSON Schema / OpenAPI import & export | ❌ | 🟡 (v4 / converter) | 🟡 (pkg) | ❌ | ❌ | ❌ | ✅✅ | ❌ |
+| Official form-library resolvers (RHF / TanStack / Formik) | 🟡 (manual adapter) | ✅ | ✅ | ✅ | ✅ | ❌ | 🟡 | ❌ |
+
+### 2. Type System, Schema Composition & Transforms
+
+| Feature | FieldCraft | Zod | Valibot | Yup | Joi | VineJS | Ajv | validator.js |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Static TS inference from schema (`z.infer` / `InferOutput`) | 🟡 (`FormRequest<TIn, TOut>`) | ✅✅ | ✅✅ | ✅ | 🟡 | ✅ | 🟡 (`JSONSchemaType`) | ❌ |
+| Runtime type coercion (`"42"` → `42`, `"true"` → `true`) | 🟡 (`prepareForValidation`) | ✅ (`z.coerce`) | ✅ (`pipe`/`transform`) | ✅ (`transform`) | ✅ (default convert) | ✅ | ✅ (`coerceTypes`) | ❌ |
+| Default values & fallback `.catch()` | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ (`useDefaults`) | ❌ |
+| Discriminated unions (`z.discriminatedUnion` / `vine.group`) | 🟡 (`required_if`/`exclude_if`) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ❌ |
+| Recursive / lazy schemas (trees, comments) | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ (`$ref`) | ❌ |
+| Schema algebra (`.pick`, `.omit`, `.partial`, `.extend`, `.merge`) | 🟡 (object spread) | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Non-JSON JS types (`Map`, `Set`, `BigInt`, `Symbol`, `Tuple`) | ❌ | ✅ | ✅ | 🟡 | 🟡 | ❌ | ❌ | ❌ |
+| Built-in / official i18n locale packs | 🟡 (custom `messages` map) | ✅ (v4) | ✅ (`@valibot/i18n`) | 🟡 | 🟡 | ✅ (messages provider) | 🟡 (`ajv-i18n`) | ❌ |
+| Post-validation shaping / transform hooks | ✅ (`passedValidation`) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+
+### 3. Built-in String, Format, Date, Number & File Rules
+
+| Feature | FieldCraft | Zod | Valibot | Yup | Joi | VineJS | Ajv | validator.js |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `email`, `url`, `ip` / `ipv4` / `ipv6`, `uuid` | ✅ | ✅ | ✅ | 🟡 (`email`/`url`) | ✅ | ✅ | 🟡 (`ajv-formats`) | ✅ |
+| `safe_url` (blocks `javascript:`/`data:`), `data_url`, `active_url` | ✅ | ❌ | ❌ | ❌ | 🟡 (`uri` scheme) | 🟡 (`activeUrl`) | ❌ | 🟡 (partial) |
+| `iban` (mod-97 checksum) | ✅ | ❌ | ❌ | ❌ | ❌ | 🟡 (via rule) | ❌ | ✅ |
+| `credit_card` (Luhn checksum) | ✅ | ❌ | ✅ (`creditCard`) | ❌ | ✅ (`creditCard`) | ✅ (`creditCard`) | ❌ | ✅ |
+| `phone` (international digit check) | ✅ | ❌ | ❌ | ❌ | ❌ | 🟡 (`mobile`) | ❌ | ✅ (`isMobilePhone`) |
+| `strong_password` & `confirmed` (`*_confirmation`) | ✅ | ❌ | ❌ | ❌ | ❌ | 🟡 (`confirmed`) | ❌ | 🟡 (`isStrongPassword`) |
+| `semver`, `jwt`, `ulid`, `slug`, `base64`, `json`, `mac_address`, `domain` | ✅ (all) | 🟡 (partial) | 🟡 (partial) | 🟡 (partial) | 🟡 (partial) | 🟡 (partial) | 🟡 (partial) | 🟡 (partial) |
+| `color` (hex/rgb/rgba/hsl/hsla) & `hex_color` | ✅ | ❌ | ✅ (`hexColor`) | ❌ | ❌ | 🟡 (`hexCode`) | ❌ | 🟡 (`isHexColor`) |
+| `alpha`, `alpha_dash`, `alpha_num` (Unicode + `:ascii`), `ascii`, `lowercase`, `uppercase`, `no_whitespace` | ✅ (all) | 🟡 (partial) | 🟡 (partial) | 🟡 (case) | 🟡 (`alphanum`/`case`) | 🟡 (partial) | ❌ | 🟡 (partial) |
+| `date`, `date_format` (`Y-m-d H:i:s`), `after`, `after_or_equal`, `before`, `before_or_equal`, `date_equals` | ✅ (all) | 🟡 (basic date) | 🟡 (basic date) | 🟡 (`min`/`max`) | 🟡 (`min`/`max`/`greater`/`less`) | ✅ (`date`) | 🟡 (`ajv-formats`) | 🟡 (partial) |
+| `age_min`, `age_max` & IANA `timezone` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `decimal`, `digits`, `digits_between`, `min_digits`, `max_digits`, `even`, `odd`, `multiple_of`, `positive`, `negative` | ✅ (all) | 🟡 (`multipleOf`/`positive`) | 🟡 (`multipleOf`) | 🟡 (`positive`/`negative`) | 🟡 (`multiple`/`precision`) | 🟡 (`decimal`/`positive`/`negative`) | 🟡 (`multipleOf`) | 🟡 (partial) |
+| Browser `File` / `Image` (`file`, `image`, `image:allow_svg`, `mimes`, `mimetypes`, `extensions`, `dimensions`) | ✅ (all) | 🟡 (`z.file()` in v4) | 🟡 (`file`/`mimeType`) | ❌ | ❌ | 🟡 (`file`) | ❌ | ❌ |
+
+### 4. Conditional, Relational, Presence & Wildcard Rules
+
+| Feature | FieldCraft | Zod | Valibot | Yup | Joi | VineJS | Ajv | validator.js |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `required_if`, `required_unless`, `required_if_accepted` / `declined` | ✅ | ❌ | ❌ | 🟡 (`when`) | 🟡 (`when`) | 🟡 (`requiredIfExists`/etc.) | 🟡 (`if`/`then`) | ❌ |
+| `required_with`, `required_with_all`, `required_without`, `required_without_all`, `required_without_any` | ✅ (all) | ❌ | ❌ | 🟡 (`when`) | 🟡 (`with`/`without`) | 🟡 | 🟡 (`dependentRequired`) | ❌ |
+| `present` + 6 conditional `present_*` & `filled` | ✅ | ❌ | ❌ | ❌ | 🟡 (`presence`) | ❌ | ❌ | ❌ |
+| `missing` + 6 conditional `missing_*` | ✅ | ❌ | ❌ | ❌ | 🟡 (`forbidden`) | ❌ | 🟡 (`not`/`required`) | ❌ |
+| `prohibited`, `prohibited_if`, `prohibited_unless`, `prohibited_if_accepted`/`declined`, `prohibits` | ✅ (all) | ❌ | ❌ | ❌ | 🟡 (`forbidden`) | ❌ | 🟡 (`not`) | ❌ |
+| `exclude` + 6 conditional `exclude_*` (auto-strips from validated output) | ✅ | ❌ | ❌ | 🟡 (`strip`) | 🟡 (`strip`) | ❌ | ❌ | ❌ |
+| Cross-field comparisons (`same`, `different`, `gt`, `gte`, `lt`, `lte`) | ✅ (all) | 🟡 (`.refine`) | 🟡 (`.check`) | 🟡 (`ref`) | ✅ (`ref`) | 🟡 (`sameAs`/`notSameAs`) | ❌ | ❌ |
+| Composite `any_of` inline rule groups (`any_of:email;phone`) | ✅ | ✅ (`union`) | ✅ (`union`) | ❌ | ✅ (`alternatives`) | ✅ (`union`) | ✅ (`anyOf`) | ❌ |
+| Wildcard dot-paths (`items.*.sku`) with `:index` / `:position` messages | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Array/object helpers (`distinct`, `unique_items`, `contains`, `doesnt_contain`, `in_array`, `in_array_keys`, `required_array_keys`, `min_keys`, `max_keys`, `list`) | ✅ (all) | 🟡 (custom) | 🟡 (custom) | 🟡 (custom) | 🟡 (`unique`) | 🟡 (`distinct`) | 🟡 (`uniqueItems`/`contains`) | ❌ |
+| Flow control (`bail`, `sometimes`, `nullable`, `stopOnFirstFailure`) | ✅ | 🟡 | 🟡 | 🟡 (`abortEarly`) | 🟡 (`abortEarly`) | 🟡 (`bail`) | 🟡 | ❌ |
+
+### 5. Request Lifecycle, HTTP Errors & Async Validation
+
+| Feature | FieldCraft | Zod | Valibot | Yup | Joi | VineJS | Ajv | validator.js |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `FormRequest` lifecycle class (`authorize` → `prepareForValidation` → `rules` → `passedValidation`) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Built-in HTTP `422` (`ValidationException.toJSON()`) & `403` (`AuthorizationException`) | ✅ | ❌ | ❌ | ❌ | ❌ | 🟡 (422 reporter) | ❌ | ❌ |
+| Chainable validated payload builder (`safe().only().except().merge().toObject()`) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Pluggable async adapters (`unique`, `exists`, `current_password`, custom names) | ✅ | 🟡 (inline `.refine`) | 🟡 (inline `.checkAsync`) | 🟡 (inline `.test`) | 🟡 (`.external`) | 🟡 (custom rule) | 🟡 (`$async`) | ❌ |
+| Message templates (`:attribute`, `:other`, `:min`, `:max`, `:values`, `:position`) + attribute/value maps | ✅ | 🟡 (`errorMap`) | 🟡 (`message`) | 🟡 (locale templates) | 🟡 (templates) | 🟡 (messages provider) | 🟡 (`ajv-errors`) | ❌ |
+| Cross-field `after` hooks & `failOnUnknownFields` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (`additionalProperties`) | ❌ |
+| Prototype-pollution safe cloning & path setting | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | N/A |
+
+### Real-World Side-by-Side Example
+
+Scenario: validate a checkout payload with conditional `card_number` vs `iban` (stripping the unused one), Luhn credit card check, IBAN mod-97 check, and wildcard `items.*.sku` uniqueness with a 1-based row number in the error message.
+
+**FieldCraft:**
+
+```js
+const v = FieldCraft.make({
+  data: payload,
+  rules: {
+    payment_method: "required|in:card,bank_transfer",
+    card_number: "exclude_if:payment_method,bank_transfer|required_if:payment_method,card|credit_card",
+    iban: "exclude_if:payment_method,card|required_if:payment_method,bank_transfer|iban",
+    items: "required|array|min:1",
+    "items.*.sku": "required|alpha_dash|distinct:ignore_case",
+  },
+  messages: {
+    "items.*.sku.distinct": "Row #:position SKU duplicates another item.",
+  },
+});
+// Unused card_number or iban is excluded automatically from v.safe().toObject()
+```
+
+**Zod (requires manual Luhn, IBAN, duplicate scan, and exclusion in `.superRefine` / `.transform`):**
+
+```ts
+const CheckoutSchema = z.object({
+  payment_method: z.enum(["card", "bank_transfer"]),
+  card_number: z.string().optional(),
+  iban: z.string().optional(),
+  items: z.array(z.object({ sku: z.string().regex(/^[A-Za-z0-9_-]+$/) })).min(1),
+}).superRefine((data, ctx) => {
+  if (data.payment_method === "card" && (!data.card_number || !passesLuhn(data.card_number))) {
+    ctx.addIssue({ code: "custom", path: ["card_number"], message: "Invalid card number." });
+  }
+  if (data.payment_method === "bank_transfer" && (!data.iban || !passesIban(data.iban))) {
+    ctx.addIssue({ code: "custom", path: ["iban"], message: "Invalid IBAN." });
+  }
+  const seen = new Map<string, number>();
+  data.items.forEach((it, i) => {
+    const key = it.sku.toLowerCase();
+    if (seen.has(key)) {
+      ctx.addIssue({ code: "custom", path: ["items", i, "sku"], message: `Row #${i + 1} SKU duplicates another item.` });
+    }
+    seen.set(key, i);
+  });
+}).transform((data) =>
+  data.payment_method === "card" ? { ...data, iban: undefined } : { ...data, card_number: undefined }
+);
+```
+
+**Yup (uses `.when()` and `.strip()`, still needs custom Luhn, IBAN, and duplicate `.test()`):**
+
+```js
+const checkoutSchema = yup.object({
+  payment_method: yup.string().oneOf(["card", "bank_transfer"]).required(),
+  card_number: yup.string().when("payment_method", {
+    is: "card",
+    then: (s) => s.required().test("luhn", "Invalid card number.", (v) => passesLuhn(v)),
+    otherwise: (s) => s.strip(),
+  }),
+  iban: yup.string().when("payment_method", {
+    is: "bank_transfer",
+    then: (s) => s.required().test("iban", "Invalid IBAN.", (v) => passesIban(v)),
+    otherwise: (s) => s.strip(),
+  }),
+  items: yup.array()
+    .of(yup.object({ sku: yup.string().matches(/^[A-Za-z0-9_-]+$/).required() }))
+    .min(1)
+    .test("distinct-sku", "Duplicate SKU found.", (items = []) => {
+      const skus = items.map((i) => i.sku?.toLowerCase());
+      return new Set(skus).size === skus.length;
+    }),
+});
+```
 
 ### One-line verdicts
 
-- **FieldCraft** — pick this for a **request-class + pipe-rules mental model** with a tiny footprint.
-- **validator.js** — pick this for **single-value checks** (`isEmail`, `isURL`) — not form-level orchestration.
-- **Zod** — pick this for **TypeScript-first apps** where the schema *is* the type; best-in-class inference.
-- **Yup** — pick this for **complex form UIs** with transforms and conditional rules; heavier than Zod.
+- **FieldCraft** — best when you want **141 built-in form/API rules**, pipe-string syntax, conditional `required_*`/`exclude_*`, wildcard `:position` errors, `FormRequest` lifecycle, and HTTP `422`/`403` exceptions with zero dependencies in Node, browsers, CDN, and Workers.
+- **Zod** — best for **TypeScript-first apps** where the schema *is* the static type (`z.infer`), with Standard Schema and strong ecosystem adoption.
+- **Valibot** — best when **minimal tree-shaken bundle size (~1–3 KB)** matters most alongside strong TS inference and modular imports.
+- **Yup** — best for **legacy/form-heavy JS apps** already built around Yup transforms, `.when()`, and Formik/RHF resolvers.
+- **Joi** — best for **Node.js server APIs** that want mature chained schemas, built-in coercion, and rich object-key rules.
+- **VineJS** — best for **Node.js backend throughput** (AdonisJS ecosystem) with JIT-compiled schemas and TS inference.
+- **Ajv** — best when **strict JSON Schema / OpenAPI compliance** or peak compiled validation speed is required.
+- **validator.js** — best for **isolated, one-off string predicates** (`isEmail`, `isIBAN`) without form or request orchestration.
 
 ## Migration Matrix
 
@@ -1394,26 +1717,15 @@ const v = FieldCraft.make({
 
 ## Performance & Bundle Size
 
-Benchmarks on Node 20, M-series Mac, validating a 20-field payload 10,000 times. Script: `bench/index.js`.
-
-| Library | Time (ms) | Min+gzip |
-|---|---|---|
-| **FieldCraft** | **~110 ms** | **~3 KB** |
-| validator.js (manual rules) | ~180 ms | ~5 KB |
-| zod | ~240 ms | ~13 KB |
-| yup | ~320 ms | ~30 KB |
-
-Numbers are indicative — measure with your own payloads and environment.
-
-### Bundle size breakdown
+Measured bundle sizes from `npm run build` (Node.js built-in `zlib`, zero dependencies):
 
 ```
-dist/fieldcraft.min.js     ~8.1 KB
-gzip                       ~3.2 KB
-brotli                     ~2.7 KB
+dist/fieldcraft.js        79.84 KB  | gzip: 14.40 KB  | brotli: 12.21 KB
+dist/fieldcraft.mjs       79.70 KB  | gzip: 14.36 KB  | brotli: 12.17 KB
+dist/fieldcraft.min.js    57.15 KB  | gzip: 12.36 KB  | brotli: 10.84 KB
 ```
 
-Tree-shakeable ESM: importing only `make` drops unused rule categories.
+Bundle includes all **141 built-in rules**, `FormRequest`, `MessageBag`, `ValidatedInput`, wildcard expansion, async adapters, and default error messages.
 
 ## Browser Compatibility
 
@@ -1436,7 +1748,7 @@ Older browsers: use a bundler with `esbuild --target=es2018`.
 Exported from `fieldcraft` for authoring your own requests:
 
 ```ts
-import { FormRequest } from "fieldcraft";
+import { FormRequest } from "@richquill/fieldcraft";
 import type {
   RuleSet,
   RuleString,
@@ -1449,7 +1761,7 @@ import type {
   CustomRule,
   AfterHookContext,
   MakeOptions,
-} from "fieldcraft";
+} from "@richquill/fieldcraft";
 
 function requestFor<TInput, TValidated>(
   rules: RuleSet<TInput>,
@@ -1500,7 +1812,7 @@ my-api/
 ### `src/requests/signup-request.ts`
 
 ```ts
-import { FormRequest, type RuleSet } from "fieldcraft";
+import { FormRequest, type RuleSet } from "@richquill/fieldcraft";
 
 export interface SignupInput {
   name: string;
@@ -1548,7 +1860,7 @@ import {
   FormRequest,
   ValidationException,
   AuthorizationException,
-} from "fieldcraft";
+} from "@richquill/fieldcraft";
 import type { Request, Response, NextFunction } from "express";
 
 export function validate<TInput, TValidated>(
@@ -1583,63 +1895,13 @@ users.post("/users", validate(SignupRequest), (req, res) => {
 
 ## Testing
 
-All of FieldCraft is synchronous except `validateAsync()`, so unit tests are trivial.
+FieldCraft uses Node's built-in test runner (`node --test`) with zero dev dependencies:
 
-```js
-import { describe, it, expect } from "vitest";
-import FieldCraft, { ValidationException } from "fieldcraft";
-
-describe("SignupRequest", () => {
-  it("rejects invalid email", () => {
-    const v = FieldCraft.make({
-      data: { email: "bad" },
-      rules: { email: "required|email" },
-    });
-    expect(v.fails()).toBe(true);
-    expect(v.errors().allByField().email).toHaveLength(1);
-  });
-
-  it("throws 422 with errors", () => {
-    expect(() => new SignupRequest({ email: "bad", password: "1" }).validate())
-      .toThrow(ValidationException);
-  });
-
-  it("returns validated payload", () => {
-    const payload = new SignupRequest({
-      name: "Ayesha",
-      email: "a@b.co",
-      password: "Strong!Pass1",
-      password_confirmation: "Strong!Pass1",
-    }).validate();
-    expect(payload.role).toBe("member");
-  });
-});
+```bash
+npm test
 ```
 
-Async adapters:
-
-```js
-it("checks unique email", async () => {
-  const v = FieldCraft.make({
-    data: { email: "taken@example.com" },
-    rules: { email: "required|email|unique:users,email" },
-    adapters: { unique: async () => false },
-  });
-  const res = await v.validateAsync();
-  expect(res.valid).toBe(false);
-});
-```
-
-### Coverage checklist
-
-- [ ] Every rule has at least one passing + failing test
-- [ ] Wildcard expansion has a nested-array test
-- [ ] `FormRequest` has a `403` test (authorize false) and a `422` test
-- [ ] `failOnUnknownFields` rejects unexpected keys
-- [ ] `exclude_if` short-circuits the remaining rules
-- [ ] Async adapter tests mock the DB
-- [ ] Message override tests assert the exact string
-- [ ] `safe()` chains tested for `.only()`, `.except()`, `.merge()`, `.toObject()`
+The suite in `test/fieldcraft.test.js` covers all 141 built-in rules, regression checks for runtime fixes, `FormRequest` lifecycle, async adapters, and multi-target bundles (CJS, standalone ESM, and minified UMD in both browser and Worker `globalThis` contexts).
 
 ## CI/CD & Publishing
 
@@ -1883,6 +2145,7 @@ Guidelines:
 - Full TypeScript declarations in `dist/fieldcraft.d.ts`
 - Expanded README with recipes, cookbook, migration matrix, and comparisons
 - Audited README for Laravel wording and removed all references
+- Standardized library terminology and descriptions across docs and package metadata
 - Fixed adapter/custom-rule signature to unified `{ value, field, data, arg }`
 - Documented `min`/`max` numeric-string behaviour and `email` ASCII-only limitation
 - Documented `strong_password` symbol check excludes whitespace

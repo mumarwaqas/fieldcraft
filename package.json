@@ -1,7 +1,7 @@
 {
   "name": "@richquill/fieldcraft",
   "version": "1.1.1",
-  "description": "Zero-dependency, Laravel-inspired validation library for JavaScript and TypeScript with 118 built-in rules, FormRequest lifecycle, wildcard validation, async adapters and safe validated payloads.",
+  "description": "Zero-dependency declarative form and payload validation library for JavaScript and TypeScript with 141 built-in pipe-delimited rules, FormRequest lifecycle, wildcard arrays, async adapters, and safe validated output.",
   "main": "./dist/fieldcraft.js",
   "module": "./dist/fieldcraft.mjs",
   "types": "./dist/fieldcraft.d.ts",
@@ -22,6 +22,7 @@
     "LICENSE"
   ],
   "scripts": {
+    "build": "node scripts/build.js",
     "test": "node --test"
   },
   "keywords": [
@@ -33,8 +34,8 @@
     "schema-validation",
     "data-validation",
     "input-validation",
-    "laravel",
-    "laravel-validation",
+    "pipe-rules",
+    "rule-based-validation",
     "wildcard-validation",
     "async-validation",
     "typescript",
